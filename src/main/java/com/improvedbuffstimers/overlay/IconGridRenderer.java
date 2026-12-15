@@ -19,6 +19,7 @@ public class IconGridRenderer implements StyleRenderer
 	private static final int CELL_GAP = 4;
 	private static final int ROW_GAP = 3;
 	private static final Color SWEEP = new Color(0, 0, 0, 150);
+	private static final Color TEXT_BAND = new Color(0, 0, 0, 130);
 
 	private final IconCache icons;
 	private final Dimension size = new Dimension();
@@ -42,7 +43,10 @@ public class IconGridRenderer implements StyleRenderer
 		final int cellWidth = box + CELL_GAP;
 		final int perRow = Math.max(1, columns);
 		final FontMetrics fm = g.getFontMetrics();
-		final int cellHeight = box + fm.getHeight();
+		final boolean timeInside = options.gridTimeInside;
+		final int cellHeight = timeInside ? box : box + fm.getHeight();
+		// Inside the icon the text sits on the bottom edge, where it covers least
+		final int textBaseline = timeInside ? box - 2 - fm.getDescent() : box + fm.getAscent();
 		final int boxInset = CELL_GAP / 2;
 
 		for (int i = 0; i < count; i++)
@@ -90,7 +94,13 @@ public class IconGridRenderer implements StyleRenderer
 			if (!value.isEmpty())
 			{
 				final int textX = x + (box - fm.stringWidth(value)) / 2;
-				Draw.text(g, value, textX, y + box + fm.getAscent(), Draw.valueColor(e, options, now));
+				if (timeInside)
+				{
+					// A dark band so the text reads over any icon
+					g.setColor(TEXT_BAND);
+					g.fillRect(x + 1, y + box - 1 - fm.getHeight(), box - 2, fm.getHeight());
+				}
+				Draw.text(g, value, textX, y + textBaseline, Draw.valueColor(e, options, now));
 			}
 		}
 

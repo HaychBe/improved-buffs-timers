@@ -26,6 +26,8 @@ public class RenderOptions
 	public volatile int barWidth = 150;
 	public volatile int barHeight = 18;
 	public volatile int compactSize = 18;
+	/** Draw the time left on top of the icon in the icon grid, instead of underneath. */
+	public volatile boolean gridTimeInside;
 
 	private volatile Font font;
 	private volatile int textSize;

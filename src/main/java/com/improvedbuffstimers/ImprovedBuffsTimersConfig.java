@@ -235,6 +235,31 @@ public interface ImprovedBuffsTimersConfig extends Config
 		return 0;
 	}
 
+	@Range(max = 100)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "textListBackground",
+		name = "Text list background",
+		description = "How solid the panel behind the text list style is. 100 matches RuneLite's own overlay background,"
+			+ " lower is more see-through, and 0 removes it.",
+		position = 18
+	)
+	default int textListBackground()
+	{
+		return 100;
+	}
+
+	@ConfigItem(
+		keyName = "gridTimeInside",
+		name = "Icon grid: time inside icon",
+		description = "Draw the time left on top of each icon in the icon grid style, instead of underneath. Makes the grid shorter.",
+		position = 19
+	)
+	default boolean gridTimeInside()
+	{
+		return false;
+	}
+
 	@ConfigItem(
 		keyName = "tzhaarStartTime",
 		name = "",

@@ -430,6 +430,13 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		return false;
 	}
 
+	/** The colour at the given percentage of its own opacity. */
+	static Color faded(Color color, int percent)
+	{
+		final int p = Math.max(0, Math.min(100, percent));
+		return p == 100 ? color : new Color(color.getRed(), color.getGreen(), color.getBlue(), Math.round(color.getAlpha() * p / 100f));
+	}
+
 	private void applyConfig()
 	{
 		options.showIcons = config.showIcons();
@@ -448,7 +455,8 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		final int textSize = config.textSize();
 		options.setFont(config.font().font(), textSize == 0 ? 0 : Math.max(MIN_TEXT_SIZE, textSize));
 		final Color background = runeLiteConfig.overlayBackgroundColor();
-		options.backgroundColor = background != null ? background : ComponentConstants.STANDARD_BACKGROUND_COLOR;
+		options.backgroundColor = faded(background != null ? background : ComponentConstants.STANDARD_BACKGROUND_COLOR, config.textListBackground());
+		options.gridTimeInside = config.gridTimeInside();
 		boosts.configure(config.boostsShown(), config.showNextBoostChange());
 		feed.setLinkBoosts(config.linkBoostTimers());
 		applyAlerts();

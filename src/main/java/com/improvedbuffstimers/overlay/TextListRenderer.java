@@ -70,10 +70,14 @@ public class TextListRenderer implements StyleRenderer
 		final int width = Math.max(MIN_WIDTH, textX + widest + PADDING);
 		final int height = PADDING * 2 + rowHeight * count + (dividerBefore > 0 ? DIVIDER_HEIGHT : 0);
 
-		bounds.setBounds(0, 0, width, height);
-		background.setRectangle(bounds);
-		background.setBackgroundColor(options.backgroundColor);
-		background.render(g);
+		final Color backgroundColor = options.backgroundColor;
+		if (backgroundColor.getAlpha() > 0)
+		{
+			bounds.setBounds(0, 0, width, height);
+			background.setRectangle(bounds);
+			background.setBackgroundColor(backgroundColor);
+			background.render(g);
+		}
 
 		// Draw
 		final int baselineOffset = (rowHeight - fm.getHeight()) / 2 + fm.getAscent();
