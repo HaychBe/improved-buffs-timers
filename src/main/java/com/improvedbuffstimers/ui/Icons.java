@@ -15,8 +15,8 @@ import java.awt.image.BufferedImage;
  */
 public final class Icons
 {
-	/** RuneLite shows sidebar icons at their own size, and expects 16 x 16. */
-	private static final int SIZE = 16;
+	/** The icon is designed on a 16 x 16 grid. RuneLite shows sidebar icons at their own size, and expects 16 x 16. */
+	private static final int GRID = 16;
 
 	private static final Color GLASS = new Color(0xC9, 0xC9, 0xC9);
 	private static final Color GLASS_FILL = new Color(0x2B, 0x26, 0x20);
@@ -29,12 +29,19 @@ public final class Icons
 
 	public static BufferedImage panelIcon()
 	{
-		final BufferedImage image = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
+		return icon(GRID);
+	}
+
+	/** The icon drawn at any size, in pixels. */
+	public static BufferedImage icon(int size)
+	{
+		final BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
 		final Graphics2D g = image.createGraphics();
 		try
 		{
 			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 			g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+			g.scale((double) size / GRID, (double) size / GRID);
 
 			// Flask body
 			final Path2D flask = new Path2D.Double();
