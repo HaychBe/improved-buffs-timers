@@ -83,6 +83,15 @@ public class ShareManager
 		return ShareCodec.encode(gson, build(parts, only));
 	}
 
+	/**
+	 * Positions are measured on screen, so they can only be read, and sensibly set, once the
+	 * game is showing.
+	 */
+	public boolean positionsReadable()
+	{
+		return groups.positionsKnown();
+	}
+
 	/** Reads pasted text. Nothing is changed until {@link #apply}. */
 	public SharePayload read(String text) throws ShareException
 	{

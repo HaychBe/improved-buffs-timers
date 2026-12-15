@@ -47,6 +47,8 @@ public class GroupOverlay extends Overlay
 	private boolean cornerSaved;
 	// Set from the Swing thread when the overlay is put somewhere new from outside; read while drawing
 	private volatile boolean placed;
+	/** Set once RuneLite has laid the overlay out, after which its bounds say where it is on screen. */
+	private volatile boolean drawn;
 	private volatile Point placedCorner;
 
 	public GroupOverlay(Plugin plugin, EffectGroup group, GroupManager manager, EffectFeed feed,
@@ -80,12 +82,15 @@ public class GroupOverlay extends Overlay
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
+		drawn = true;
 		if (placed)
 		{
 			placed = false;
 			final Point corner = placedCorner;
 			anchorTracker.restore(group.getAnchor(), corner);
 			cornerSaved = corner != null;
+			// Saved from here so that it cannot be undone by a frame drawn while the move was under way
+			manager.saveCorner(group, corner);
 		}
 
 		final StyleRenderer renderer = renderers.get(group.getStyle());
@@ -132,6 +137,11 @@ public class GroupOverlay extends Overlay
 	 *
 	 * @param corner the group's fixed corner when it grows up or to the left, else null
 	 */
+	public boolean hasBeenDrawn()
+	{
+		return drawn;
+	}
+
 	public void placed(@Nullable Point corner)
 	{
 		placedCorner = corner;

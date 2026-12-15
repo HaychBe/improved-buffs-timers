@@ -582,7 +582,7 @@ public class ConfigPanel extends PluginPanel
 			return;
 		}
 		final Set<SharePart> parts = chosen(boxes);
-		if (parts.isEmpty())
+		if (parts.isEmpty() || !positionsUsable(parts))
 		{
 			return;
 		}
@@ -658,7 +658,7 @@ public class ConfigPanel extends PluginPanel
 			return;
 		}
 		final Set<SharePart> parts = chosen(boxes);
-		if (!parts.isEmpty())
+		if (!parts.isEmpty() && positionsUsable(parts))
 		{
 			share.apply(payload, parts);
 			rebuild();
@@ -677,7 +677,7 @@ public class ConfigPanel extends PluginPanel
 			return;
 		}
 		final Set<SharePart> parts = chosen(boxes);
-		if (!parts.isEmpty())
+		if (!parts.isEmpty() && positionsUsable(parts))
 		{
 			share.reset(parts);
 			rebuild();
@@ -706,6 +706,19 @@ public class ConfigPanel extends PluginPanel
 		}
 		final String entered = area.getText().trim();
 		return entered.isEmpty() ? null : entered;
+	}
+
+	/** Says why, and returns false, when positions are wanted but the game is not showing to measure them against. */
+	private boolean positionsUsable(Set<SharePart> parts)
+	{
+		if (!parts.contains(SharePart.POSITIONS) || share.positionsReadable())
+		{
+			return true;
+		}
+		JOptionPane.showMessageDialog(this, wrap("Positions are measured against the game view, so this needs you to be logged in. "
+			+ "Log in and try again, or leave <b>Positions on screen</b> unticked.", 300),
+			"Improved Buffs & Timers", JOptionPane.INFORMATION_MESSAGE);
+		return false;
 	}
 
 	/** Makes a name safe to put inside the HTML of a label. */

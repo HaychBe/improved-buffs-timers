@@ -389,27 +389,63 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 				continue;
 			}
 			final Point location = overlay.getPreferredLocation();
-			if (location == null)
+			final OverlayPosition snap = overlay.getPreferredPosition();
+			if (snap != null || location == null)
 			{
-				final OverlayPosition snap = overlay.getPreferredPosition();
 				out.put(group.getId(), SharedPosition.snapped(group.getName(), snap != null ? snap.name() : SharedPosition.DEFAULT));
 				continue;
 			}
-			Point corner = location;
-			final GroupAnchor anchor = group.getAnchor();
-			if (anchor != GroupAnchor.TOP_LEFT)
+			if (!overlay.hasBeenDrawn())
 			{
-				// The corner that stays put is what matters, not the top left
-				corner = loadCorner(group);
-				if (corner == null)
-				{
-					final Rectangle bounds = overlay.getBounds();
-					corner = new Point(location.x + (anchor.isRight() ? bounds.width : 0), location.y + (anchor.isBottom() ? bounds.height : 0));
-				}
+				// Not laid out yet this session, so where it is on screen is not known
+				continue;
 			}
+			final Point corner = fixedCorner(overlay.getBounds(), location, loadCorner(group), group.getAnchor());
 			out.put(group.getId(), SharedPosition.of(group.getName(), corner, canvas));
 		}
 		return out;
+	}
+
+	/**
+	 * Where a group's fixed corner is on screen.
+	 *
+	 * RuneLite keeps an overlay's preferred location relative to whichever edge of the game it
+	 * was last dragged nearest, so that location (and the saved corner, which is measured the
+	 * same way) cannot be used as a screen position. The overlay's bounds can: RuneLite sets
+	 * them to where the top left was actually drawn.
+	 *
+	 * @param bounds      where the overlay was last drawn
+	 * @param location    the overlay's preferred location
+	 * @param savedCorner the group's saved fixed corner, measured like {@code location}; or null
+	 */
+	static Point fixedCorner(Rectangle bounds, Point location, @Nullable Point savedCorner, GroupAnchor anchor)
+	{
+		if (anchor == GroupAnchor.TOP_LEFT)
+		{
+			return new Point(bounds.x, bounds.y);
+		}
+		if (savedCorner != null)
+		{
+			// Still right when the group is not being drawn just now and so has no size
+			return new Point(bounds.x + savedCorner.x - location.x, bounds.y + savedCorner.y - location.y);
+		}
+		return new Point(bounds.x + (anchor.isRight() ? bounds.width : 0), bounds.y + (anchor.isBottom() ? bounds.height : 0));
+	}
+
+	/**
+	 * True once every group has been laid out by RuneLite, which happens when the game is
+	 * showing. Until then positions on screen cannot be read.
+	 */
+	public boolean positionsKnown()
+	{
+		for (GroupOverlay overlay : overlays.values())
+		{
+			if (!overlay.hasBeenDrawn())
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -550,18 +586,16 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 
 	private void place(EffectGroup group, GroupOverlay overlay, SharedPosition position, Dimension canvas)
 	{
+		// Resetting first puts the overlay back to being measured from the top left of the game,
+		// whichever edge it was measured from before. Only then is a screen position what it expects.
+		overlayManager.resetOverlay(overlay);
 		if (position.snap != null)
 		{
 			saveCorner(group, null);
 			if (SNAP_POSITIONS.contains(position.snap))
 			{
-				overlay.setPreferredLocation(null);
 				overlay.setPreferredPosition(OverlayPosition.valueOf(position.snap));
 				overlayManager.saveOverlay(overlay);
-			}
-			else
-			{
-				overlayManager.resetOverlay(overlay);
 			}
 			overlay.placed(null);
 			return;
@@ -570,7 +604,6 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		final Point corner = position.resolve(canvas);
 		final boolean anchored = group.getAnchor() != GroupAnchor.TOP_LEFT;
 		saveCorner(group, anchored ? corner : null);
-		overlay.setPreferredPosition(null);
 		// For a group that grows up or left this is only a starting point: the overlay moves its
 		// top left to suit its size the next time it is drawn
 		overlay.setPreferredLocation(corner);

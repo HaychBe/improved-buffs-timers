@@ -38,6 +38,8 @@ What happens depends on what was shared:
 
 ## Positions and different window sizes
 
+Copying, pasting or resetting positions needs you to be logged in, because they are measured against the game view.
+
 Positions are saved as a distance from the nearest edges of the game window. A group that sat just left of the inventory on the sharer's screen sits just left of the inventory on yours, whatever size your window is. If the two layouts are very different (fixed against resizable mode, say), expect to nudge a group or two.
 
 ## Reset to defaults
