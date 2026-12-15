@@ -15,7 +15,6 @@ import java.util.List;
  */
 public class CompactRenderer implements StyleRenderer
 {
-	private static final int MIN_ICON = 18;
 	private static final int ICON_GAP = 4;
 	private static final int ROW_GAP = 2;
 
@@ -38,7 +37,7 @@ public class CompactRenderer implements StyleRenderer
 
 		final FontMetrics fm = g.getFontMetrics();
 		final boolean showIcons = options.showIcons;
-		final int rowHeight = showIcons ? Math.max(MIN_ICON, fm.getHeight()) : fm.getHeight();
+		final int rowHeight = showIcons ? Math.max(options.compactSize, fm.getHeight()) : fm.getHeight();
 		final int baselineOffset = (rowHeight - fm.getHeight()) / 2 + fm.getAscent();
 
 		// With no icons, names sit in a left column sized to the longest one

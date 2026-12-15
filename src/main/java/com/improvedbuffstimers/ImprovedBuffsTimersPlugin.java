@@ -57,6 +57,8 @@ import net.runelite.client.ui.overlay.components.ComponentConstants;
 )
 public class ImprovedBuffsTimersPlugin extends Plugin
 {
+	private static final int MIN_TEXT_SIZE = 8;
+
 	@Inject
 	private Client client;
 
@@ -313,6 +315,11 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		options.flashWarning = config.flashWarning();
 		options.iconSize = config.iconSize();
 		options.barWidth = config.barWidth();
+		options.barHeight = config.barHeight();
+		options.compactSize = config.compactSize();
+		// Below 8 points nothing is readable, so treat tiny values as the smallest usable size
+		final int textSize = config.textSize();
+		options.setFont(config.font().font(), textSize == 0 ? 0 : Math.max(MIN_TEXT_SIZE, textSize));
 		final Color background = runeLiteConfig.overlayBackgroundColor();
 		options.backgroundColor = background != null ? background : ComponentConstants.STANDARD_BACKGROUND_COLOR;
 		boosts.configure(config.boostsShown(), config.showNextBoostChange());

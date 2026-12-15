@@ -1,6 +1,7 @@
 package com.improvedbuffstimers;
 
 import com.improvedbuffstimers.effect.BoostTracker;
+import com.improvedbuffstimers.overlay.FontChoice;
 import java.awt.Color;
 import java.time.Instant;
 import net.runelite.client.config.Config;
@@ -140,6 +141,56 @@ public interface ImprovedBuffsTimersConfig extends Config
 	default int barWidth()
 	{
 		return 150;
+	}
+
+	@Range(min = 14, max = 40)
+	@Units(Units.PIXELS)
+	@ConfigItem(
+		keyName = "barHeight",
+		name = "Bar height",
+		description = "Height of the bars in groups that use the bars style. Bars never get shorter than the text on them.",
+		position = 12
+	)
+	default int barHeight()
+	{
+		return 18;
+	}
+
+	@Range(min = 12, max = 40)
+	@Units(Units.PIXELS)
+	@ConfigItem(
+		keyName = "compactSize",
+		name = "Compact icon size",
+		description = "Size of the icons in groups that use the compact style. Text size follows RuneLite's overlay font setting.",
+		position = 13
+	)
+	default int compactSize()
+	{
+		return 18;
+	}
+
+	@ConfigItem(
+		keyName = "font",
+		name = "Font",
+		description = "Font for the plugin's overlays. The first option follows RuneLite's own overlay font setting.",
+		position = 14
+	)
+	default FontChoice font()
+	{
+		return FontChoice.OVERLAY_DEFAULT;
+	}
+
+	@Range(max = 32)
+	@ConfigItem(
+		keyName = "textSize",
+		name = "Text size",
+		description = "Size of the text in the plugin's overlays. 0 keeps the font's normal size."
+			+ " The RuneScape fonts look sharpest at their normal size (16) or double it (32).",
+		position = 15
+	)
+	default int textSize()
+	{
+		return 0;
 	}
 
 	@ConfigItem(

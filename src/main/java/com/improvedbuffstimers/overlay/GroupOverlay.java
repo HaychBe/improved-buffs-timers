@@ -72,6 +72,8 @@ public class GroupOverlay extends Overlay
 			return null;
 		}
 
+		graphics.setFont(options.fontFor(graphics.getFont()));
+
 		final long now = System.currentTimeMillis();
 		visible.clear();
 		collect(feed.get(), now);

@@ -1,6 +1,7 @@
 package com.improvedbuffstimers.overlay;
 
 import java.awt.Color;
+import java.awt.Font;
 import net.runelite.client.ui.overlay.components.ComponentConstants;
 
 /**
@@ -17,5 +18,46 @@ public class RenderOptions
 	public volatile boolean flashWarning;
 	public volatile int iconSize = 36;
 	public volatile int barWidth = 150;
+	public volatile int barHeight = 18;
+	public volatile int compactSize = 18;
+
+	private volatile Font font;
+	private volatile int textSize;
+	// Last font worked out by fontFor; only touched while drawing
+	private Font cachedFrom;
+	private int cachedSize;
+	private Font cached;
+
+	/**
+	 * @param font     font to draw in, or null to use the one RuneLite gives the overlay
+	 * @param textSize text size in points, or 0 to keep the font's normal size
+	 */
+	public void setFont(Font font, int textSize)
+	{
+		this.font = font;
+		this.textSize = textSize;
+	}
+
+	/**
+	 * The font to draw in, given the one RuneLite set on the overlay. The resized font is kept
+	 * between frames, so this only does work when a setting changes.
+	 */
+	public Font fontFor(Font overlayFont)
+	{
+		final Font chosen = font;
+		final Font base = chosen != null ? chosen : overlayFont;
+		final int size = textSize;
+		if (size <= 0 || base.getSize() == size)
+		{
+			return base;
+		}
+		if (cached == null || cachedSize != size || !base.equals(cachedFrom))
+		{
+			cachedFrom = base;
+			cachedSize = size;
+			cached = base.deriveFont((float) size);
+		}
+		return cached;
+	}
 	public volatile Color backgroundColor = ComponentConstants.STANDARD_BACKGROUND_COLOR;
 }

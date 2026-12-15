@@ -15,7 +15,6 @@ import java.util.List;
  */
 public class BarRenderer implements StyleRenderer
 {
-	private static final int MIN_ROW = 18;
 	private static final int ROW_GAP = 2;
 	private static final int ICON_GAP = 2;
 	private static final int TEXT_INSET = 4;
@@ -44,7 +43,7 @@ public class BarRenderer implements StyleRenderer
 		}
 
 		final FontMetrics fm = g.getFontMetrics();
-		final int rowHeight = Math.max(MIN_ROW, fm.getHeight() + 2);
+		final int rowHeight = Math.max(options.barHeight, fm.getHeight() + 2);
 		final boolean showIcons = options.showIcons;
 		final int barX = showIcons ? rowHeight + ICON_GAP : 0;
 		final int baselineOffset = (rowHeight - fm.getHeight()) / 2 + fm.getAscent();
