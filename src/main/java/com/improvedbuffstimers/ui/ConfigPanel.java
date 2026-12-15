@@ -9,7 +9,9 @@ import com.improvedbuffstimers.effect.IconCache;
 import com.improvedbuffstimers.effect.IconRef;
 import com.improvedbuffstimers.group.EffectGroup;
 import com.improvedbuffstimers.group.GroupAnchor;
+import com.improvedbuffstimers.group.BuiltInPlace;
 import com.improvedbuffstimers.group.GroupLook;
+import com.improvedbuffstimers.group.GroupPlaces;
 import com.improvedbuffstimers.group.GroupManager;
 import com.improvedbuffstimers.group.GroupSort;
 import com.improvedbuffstimers.group.GroupStyle;
@@ -118,6 +120,8 @@ public class ConfigPanel extends PluginPanel
 	private final Set<String> expanded = new HashSet<>();
 	/** Groups whose own-look options are showing. */
 	private final Set<String> lookOpen = new HashSet<>();
+	/** Groups whose places are showing. */
+	private final Set<String> placesOpen = new HashSet<>();
 	/** Stands for following the plugin's settings, in a list of choices. */
 	private static final String USUAL = "Same as the others";
 	private final JPanel noteRow;
@@ -487,6 +491,27 @@ public class ConfigPanel extends PluginPanel
 			if (lookOpen.contains(group.getId()))
 			{
 				addLookRows(card, group, () -> lookButton.setText(lookSummary(group)));
+			}
+
+			if (!hidden)
+			{
+				card.add(Box.createVerticalStrut(4));
+				final int placeCount = group.getPlaces().size();
+				final JButton placesButton = small(placeCount == 0 ? "Everywhere" : placeCount == 1 ? "At 1 place" : "At " + placeCount + " places");
+				placesButton.setToolTipText("Make this group show only at places you choose, such as one boss");
+				placesButton.addActionListener(e ->
+				{
+					if (!placesOpen.remove(group.getId()))
+					{
+						placesOpen.add(group.getId());
+					}
+					rebuildList();
+				});
+				card.add(left(labelled("Shows", placesButton)));
+				if (placesOpen.contains(group.getId()))
+				{
+					addPlaceRows(card, group);
+				}
 			}
 
 			card.add(Box.createVerticalStrut(8));
@@ -1177,6 +1202,109 @@ public class ConfigPanel extends PluginPanel
 		});
 		menu.add(colour);
 		return menu;
+	}
+
+	// ---- where a group shows ----
+
+	private void addPlaceRows(JPanel card, EffectGroup group)
+	{
+		final GroupPlaces places = group.getPlaces();
+		final int here = groups.currentRegion();
+
+		card.add(Box.createVerticalStrut(4));
+		if (places.isEmpty())
+		{
+			card.add(left(text(wrap("Shows everywhere. Add a place and it only shows there.", 150), ColorScheme.LIGHT_GRAY_COLOR)));
+		}
+		for (BuiltInPlace place : places.getBuiltIns())
+		{
+			card.add(left(placeRow(place.toString(), () -> groups.setPlaces(group, group.getPlaces().withBuiltIn(place, false)))));
+		}
+		int n = 0;
+		for (int square : places.getRegions())
+		{
+			n++;
+			// The number is only there to tell areas apart; it is the game's own number for that piece of the map
+			final String name = "Area " + n + (square == here ? " (you are here)" : "");
+			final JPanel row = placeRow(name, () -> groups.setPlaces(group, group.getPlaces().withRegion(square, false)));
+			row.setToolTipText("Map square " + square);
+			card.add(left(row));
+		}
+
+		card.add(Box.createVerticalStrut(4));
+		final JButton addHere = small("Add where I'm standing");
+		addHere.setToolTipText("Remembers this part of the map, about 64 tiles across. Inside an instance it holds for every visit.");
+		addHere.addActionListener(e ->
+		{
+			final int square = groups.currentRegion();
+			if (square < 0)
+			{
+				JOptionPane.showMessageDialog(this, "Log in and stand at the place first.", "Improved Buffs & Timers", JOptionPane.INFORMATION_MESSAGE);
+				return;
+			}
+			if (group.getPlaces().getRegions().contains(square))
+			{
+				JOptionPane.showMessageDialog(this, wrap("This area is already one of the group's places. "
+					+ "For a larger place, walk to another part of it and add that too.", 260), "Improved Buffs & Timers", JOptionPane.INFORMATION_MESSAGE);
+				return;
+			}
+			if (group.getPlaces().getRegions().size() >= GroupPlaces.MAX_REGIONS)
+			{
+				JOptionPane.showMessageDialog(this, "This group has as many areas as it can hold.", "Improved Buffs & Timers", JOptionPane.INFORMATION_MESSAGE);
+				return;
+			}
+			groups.setPlaces(group, group.getPlaces().withRegion(square, true));
+			rebuildList();
+		});
+		card.add(left(addHere));
+
+		card.add(Box.createVerticalStrut(4));
+		final JButton addRaid = small("Add a raid");
+		addRaid.setToolTipText("Raids are recognised as a whole, whichever room you are in");
+		addRaid.addActionListener(e ->
+		{
+			final JPopupMenu menu = new JPopupMenu();
+			for (BuiltInPlace place : BuiltInPlace.values())
+			{
+				final JCheckBoxMenuItem item = new JCheckBoxMenuItem(place.toString(), group.getPlaces().getBuiltIns().contains(place));
+				item.addActionListener(a ->
+				{
+					groups.setPlaces(group, group.getPlaces().withBuiltIn(place, item.isSelected()));
+					rebuildList();
+				});
+				menu.add(item);
+			}
+			menu.show(addRaid, 0, addRaid.getHeight());
+		});
+		card.add(left(addRaid));
+
+		if (!places.isEmpty())
+		{
+			card.add(Box.createVerticalStrut(4));
+			final JCheckBox exclusive = new JCheckBox(wrap("While it shows, take its effects out of my other groups", 140), places.isExclusive());
+			exclusive.setOpaque(false);
+			exclusive.setFocusPainted(false);
+			exclusive.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+			exclusive.setFont(FontManager.getRunescapeSmallFont());
+			exclusive.setToolTipText("Stops an effect showing twice. Groups that have places of their own are left alone.");
+			exclusive.addActionListener(e -> groups.setPlaces(group, group.getPlaces().withExclusive(exclusive.isSelected())));
+			card.add(left(exclusive));
+		}
+	}
+
+	private JPanel placeRow(String name, Runnable remove)
+	{
+		final JPanel row = new JPanel(new BorderLayout(4, 0));
+		row.setOpaque(false);
+		row.add(text(name, ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.CENTER);
+		final JButton button = small("Remove");
+		button.addActionListener(e ->
+		{
+			remove.run();
+			rebuildList();
+		});
+		row.add(button, BorderLayout.EAST);
+		return row;
 	}
 
 	// ---- a group's own look ----

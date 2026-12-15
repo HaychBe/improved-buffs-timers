@@ -120,6 +120,12 @@ public class GroupOverlay extends Overlay
 			return null;
 		}
 
+		if (!manager.isLayoutMode() && !manager.isAtPlace(group))
+		{
+			// A group with places draws nothing away from them; layout mode still shows it, to be positioned
+			return null;
+		}
+
 		final GroupLook look = group.getLook();
 		options = look.isEmpty() ? base : own.copyFrom(base, look);
 		graphics.setFont(options.fontFor(graphics.getFont()));

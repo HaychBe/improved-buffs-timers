@@ -158,6 +158,7 @@ public final class ShareCodec
 				}
 				g.name = cleanName(g.name);
 				g.look = g.look == null || g.look.isEmpty() ? null : g.look.cleaned();
+				g.places = g.places == null || g.places.cleaned().isEmpty() ? null : g.places.cleaned();
 				g.effects = knownOnly(g.effects, knownEffect);
 				g.also = knownOnly(g.also, knownEffect);
 				g.members = knownOnly(g.members, knownEffect);

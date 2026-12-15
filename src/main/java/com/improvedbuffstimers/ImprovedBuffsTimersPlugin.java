@@ -18,17 +18,24 @@ import com.improvedbuffstimers.effect.TzhaarTimer;
 import com.improvedbuffstimers.effect.VarTimers;
 import com.improvedbuffstimers.group.GroupManager;
 import com.improvedbuffstimers.overlay.RenderOptions;
+import com.improvedbuffstimers.group.BuiltInPlace;
 import com.improvedbuffstimers.share.ShareManager;
 import com.improvedbuffstimers.ui.ConfigPanel;
 import com.improvedbuffstimers.ui.Icons;
 import java.awt.Color;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.Player;
+import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.SoundEffectVolume;
 import net.runelite.api.events.ActorDeath;
 import net.runelite.api.events.ChatMessage;
@@ -41,6 +48,7 @@ import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import com.improvedbuffstimers.overlay.BarColorStore;
@@ -74,6 +82,8 @@ import net.runelite.client.ui.overlay.components.ComponentConstants;
 public class ImprovedBuffsTimersPlugin extends Plugin
 {
 	private static final int MIN_TEXT_SIZE = 8;
+	/** The Theatre of Blood party state from which the player is inside the raid. */
+	private static final int TOB_INSIDE = 2;
 	/** Alerts still fire, in the last second, when the colour warning is set to 0. */
 	private static final long MIN_ALERT_MILLIS = 1000;
 
@@ -213,12 +223,43 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		effects.pruneExpired();
 		freezes.onGameTick();
 		boosts.onGameTick();
+		updatePlace();
+	}
+
+	/** Works out where the player is, for groups that only show at certain places. */
+	private void updatePlace()
+	{
+		int region = -1;
+		final Player player = client.getLocalPlayer();
+		if (player != null)
+		{
+			final LocalPoint local = player.getLocalLocation();
+			if (local != null)
+			{
+				// In an instance this is the square it was copied from, the same for everyone's copy
+				region = WorldPoint.fromLocalInstance(client, local).getRegionID();
+			}
+		}
+		final Set<BuiltInPlace> signals = EnumSet.noneOf(BuiltInPlace.class);
+		if (client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON) == 1)
+		{
+			signals.add(BuiltInPlace.CHAMBERS_OF_XERIC);
+		}
+		if (client.getVarbitValue(VarbitID.TOB_CLIENT_PARTYSTATUS) >= TOB_INSIDE)
+		{
+			signals.add(BuiltInPlace.THEATRE_OF_BLOOD);
+		}
+		groups.setLocation(region, signals);
 	}
 
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event)
 	{
 		tzhaar.onGameStateChanged(event.getGameState());
+		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
+		{
+			groups.setLocation(-1, Collections.emptySet());
+		}
 		if (event.getGameState() == GameState.LOADING)
 		{
 			varTimers.onLoading();

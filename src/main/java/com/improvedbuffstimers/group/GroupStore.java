@@ -30,6 +30,7 @@ public final class GroupStore
 		GroupAnchor anchor;
 		Integer columns;
 		GroupLook look;
+		GroupPlaces places;
 		List<EffectCategory> categories;
 		List<String> effects;
 		/** Effects shown here on top of the group they belong to. Left out when there are none. */
@@ -53,6 +54,7 @@ public final class GroupStore
 			saved.anchor = group.getAnchor();
 			saved.columns = group.getColumns();
 			saved.look = group.getLook().isEmpty() ? null : group.getLook();
+			saved.places = group.getPlaces().isEmpty() ? null : group.getPlaces();
 			saved.categories = new ArrayList<>(group.getCategories());
 			saved.effects = new ArrayList<>();
 			for (Map.Entry<String, String> e : model.getMoved().entrySet())
@@ -147,6 +149,7 @@ public final class GroupStore
 					group.setColumns(s.columns);
 				}
 				group.setLook(s.look);
+				group.setPlaces(s.places);
 				groups.add(group);
 
 				if (s.effects != null)

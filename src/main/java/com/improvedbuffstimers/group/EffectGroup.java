@@ -25,6 +25,8 @@ public class EffectGroup
 	private volatile int columns = DEFAULT_COLUMNS;
 	/** What this group sets for itself instead of following the plugin's settings. */
 	private volatile GroupLook look = GroupLook.NONE;
+	/** Where the group shows; empty for everywhere. */
+	private volatile GroupPlaces places = GroupPlaces.NONE;
 	/**
 	 * Categories whose effects land here unless they have been moved elsewhere. Built-in groups
 	 * each own one; groups the user creates own none and only hold effects moved into them.
@@ -69,6 +71,11 @@ public class EffectGroup
 	public void setLook(GroupLook look)
 	{
 		this.look = look != null ? look.cleaned() : GroupLook.NONE;
+	}
+
+	public void setPlaces(GroupPlaces places)
+	{
+		this.places = places != null ? places.cleaned() : GroupPlaces.NONE;
 	}
 
 	/** Built-in groups cannot be deleted, because something has to catch each category. */

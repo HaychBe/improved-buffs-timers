@@ -74,6 +74,14 @@ public class GroupManager
 	private volatile int sampleCount = Samples.DEFAULT_COUNT;
 	private volatile long testStart;
 	private volatile Predicate<String> sampleFirst = id -> false;
+	/** The map square the player is in, or negative when not in the game or not yet known. */
+	private volatile int region = NO_REGION;
+	private volatile Set<BuiltInPlace> signals = Collections.emptySet();
+	/** Groups with places whose place the player is in. Never changed in place. */
+	private volatile Set<String> atTheirPlace = Collections.emptySet();
+	/** Effects that a group showing at its place has taken out of the groups that show everywhere. */
+	private volatile Set<String> claimed = Collections.emptySet();
+	private static final int NO_REGION = -1;
 
 	public GroupManager(Plugin plugin, OverlayManager overlayManager, ConfigManager configManager, Gson gson,
 		EffectFeed feed, IconCache icons, RenderOptions options, Runnable openPanel, Supplier<Dimension> window)
@@ -103,6 +111,7 @@ public class GroupManager
 		{
 			addOverlay(group);
 		}
+		refreshPlaces();
 	}
 
 	private Set<String> loadDisabled()
@@ -179,6 +188,71 @@ public class GroupManager
 		samples.clear();
 		feed.invalidate();
 		configManager.setConfiguration(ImprovedBuffsTimersConfig.GROUP, GROUPS_KEY, GroupStore.toJson(gson, model));
+		refreshPlaces();
+	}
+
+	// ---- places ----
+
+	/**
+	 * Tells the groups where the player is. Call every game tick; it only does work when the
+	 * player has moved to another map square or in or out of a raid.
+	 *
+	 * @param region  the map square the player is in (the one an instance was copied from), or
+	 *                negative when not in the game
+	 * @param signals the built-in places the game itself says the player is in
+	 */
+	public void setLocation(int region, Set<BuiltInPlace> signals)
+	{
+		if (region != this.region || !signals.equals(this.signals))
+		{
+			this.region = region;
+			this.signals = signals;
+			refreshPlaces();
+		}
+	}
+
+	/** The map square the player is in, or negative when not in the game. */
+	public int currentRegion()
+	{
+		return region;
+	}
+
+	/** True when the group shows where the player is now: it shows everywhere, or this is one of its places. */
+	public boolean isAtPlace(EffectGroup group)
+	{
+		return group.getPlaces().isEmpty() || atTheirPlace.contains(group.getId());
+	}
+
+	private void refreshPlaces()
+	{
+		final int here = region;
+		final Set<BuiltInPlace> now = signals;
+		final Set<String> active = new HashSet<>();
+		final Set<String> taken = new HashSet<>();
+		for (EffectGroup group : model.getGroups())
+		{
+			final GroupPlaces places = group.getPlaces();
+			if (places.isEmpty() || group.getStyle() == GroupStyle.HIDDEN || !places.matches(here, now))
+			{
+				continue;
+			}
+			active.add(group.getId());
+			if (places.isExclusive())
+			{
+				for (CatalogEntry entry : membersOf(group))
+				{
+					taken.add(entry.getId());
+				}
+			}
+		}
+		claimed = taken.isEmpty() ? Collections.emptySet() : taken;
+		atTheirPlace = active.isEmpty() ? Collections.emptySet() : active;
+	}
+
+	public void setPlaces(EffectGroup group, GroupPlaces places)
+	{
+		group.setPlaces(places);
+		changed();
 	}
 
 	// ---- read side (overlays, panel) ----
@@ -198,7 +272,12 @@ public class GroupManager
 
 	public boolean owns(EffectGroup group, ActiveEffect effect)
 	{
-		return model.owns(group, effect.getId(), effect.getCategory());
+		if (!model.owns(group, effect.getId(), effect.getCategory()))
+		{
+			return false;
+		}
+		// A group showing at its place can take its effects out of the groups that show everywhere
+		return !group.getPlaces().isEmpty() || !claimed.contains(effect.getId());
 	}
 
 	/** The catalog entries that belong to a group, in catalog order. */
@@ -360,6 +439,7 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			shared.anchor = group.getAnchor();
 			shared.columns = group.getColumns();
 			shared.look = group.getLook().isEmpty() ? null : group.getLook();
+			shared.places = group.getPlaces().isEmpty() ? null : group.getPlaces();
 			shared.categories = new ArrayList<>(group.getCategories());
 			shared.effects = new ArrayList<>();
 			for (Map.Entry<String, String> e : model.getMoved().entrySet())
@@ -566,6 +646,7 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			target.setColumns(shared.columns);
 		}
 		target.setLook(shared.look);
+		target.setPlaces(shared.places);
 
 		final List<String> members = shared.members != null ? shared.members : shared.effects;
 		if (members != null)
