@@ -28,6 +28,16 @@ If the built-in **Timers & Buffs** plugin is also on, you will see everything tw
 - Only your own freeze timers are shown, never an opponent's.
 - Groups and switched-off effects are saved per RuneLite profile.
 
+## Future improvements
+
+Ideas that are not built yet:
+
+- **Per-group appearance**: let a group override the font, text size, colours and sizes, which are currently the same for every group.
+- **Linger on expiry**: keep a timer visible for a few seconds as "Expired" instead of it vanishing.
+- **Share and reset layouts**: copy a whole setup as text for someone else to paste in, and a button to reset to the defaults.
+- **Background options**: a toggle and opacity for the text list's background, and an option to show the time inside the icon in the icon grid.
+- **Per-effect bar colour**: bars are currently coloured by category only.
+
 ## Licence
 
 BSD 2-Clause. Timer detection is adapted from RuneLite's Timers & Buffs and Boosts Information plugins; their copyright notices are kept in the files concerned.
