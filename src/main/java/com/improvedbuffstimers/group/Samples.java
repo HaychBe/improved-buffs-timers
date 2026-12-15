@@ -19,6 +19,11 @@ public final class Samples
 	public static final int MAX_COUNT = 12;
 	/** How long a normal stand-in timer pretends to last. */
 	static final long TOTAL_MILLIS = 10 * 60_000;
+	/**
+	 * Stand-ins start again after this long, well before the shortest (just over half of
+	 * {@link #TOTAL_MILLIS}) gets near the warning time, so layout mode never shows them run out.
+	 */
+	public static final long RESTART_MILLIS = 4 * 60_000;
 	/** A test countdown starts this far above the warning time, so the change is seen happening. */
 	static final long TEST_LEAD_MILLIS = 5_000;
 	/** Gap between one stand-in running out and the next, in a test countdown. */
@@ -76,9 +81,10 @@ public final class Samples
 			}
 			else if (timed)
 			{
-				// Staggered end times so each style shows a spread of "time left"
+				// Staggered end times so each style shows a spread of "time left", from the full
+				// time down to just over half of it
 				total = TOTAL_MILLIS;
-				end = since + TOTAL_MILLIS * (count - list.size()) / (count + 1);
+				end = since + TOTAL_MILLIS / 2 + TOTAL_MILLIS / 2 * (count - list.size()) / count;
 			}
 			list.add(new ActiveEffect(entry.getId(), entry.getName(), entry.getCategory(), entry.getIcon(),
 				end, total, boost ? "+5" : null, boost ? Color.GREEN : null));

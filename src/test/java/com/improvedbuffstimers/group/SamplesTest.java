@@ -65,6 +65,15 @@ public class SamplesTest
 	}
 
 	@Test
+	public void standInsStillHaveTimeLeftWhenTheyRestart()
+	{
+		for (ActiveEffect e : Samples.build(buffs, Samples.MAX_COUNT, id -> false, id -> false, true, NOW, 0, WARNING))
+		{
+			assertTrue(e.remainingMillis(NOW + Samples.RESTART_MILLIS) > 60_000);
+		}
+	}
+
+	@Test
 	public void testCountdownStartsAboveTheWarningAndRunsOutInTurn()
 	{
 		final List<ActiveEffect> list = Samples.build(buffs, 3, id -> false, id -> false, true, NOW, NOW, WARNING);
