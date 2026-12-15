@@ -28,6 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.SoundEffectVolume;
 import net.runelite.api.events.ActorDeath;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
@@ -356,7 +357,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 			}
 			if (settings.isSound())
 			{
-				client.playSoundEffect(settings.soundOrDefault().soundEffectId());
+				client.playSoundEffect(settings.soundOrDefault().soundEffectId(), alertVolume());
 			}
 		}
 	}
@@ -368,9 +369,15 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		{
 			if (client.getGameState() == GameState.LOGGED_IN)
 			{
-				client.playSoundEffect(sound.soundEffectId());
+				client.playSoundEffect(sound.soundEffectId(), alertVolume());
 			}
 		});
+	}
+
+	/** The volume setting (a percentage) on the game's own scale, where the loudest is {@link SoundEffectVolume#HIGH}. */
+	private int alertVolume()
+	{
+		return Math.max(1, Math.round(config.alertVolume() * SoundEffectVolume.HIGH / 100f));
 	}
 
 	/** Passes the per-effect flash colours to the overlays; call after alert settings change. */

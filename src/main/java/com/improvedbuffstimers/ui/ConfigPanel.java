@@ -530,7 +530,7 @@ public class ConfigPanel extends PluginPanel
 		menu.add(notify);
 
 		final JCheckBoxMenuItem sound = new JCheckBoxMenuItem("Play a sound", settings.isSound());
-		sound.setToolTipText("A bell, played through the game's sound effects");
+		sound.setToolTipText("How loud it is can be changed with Alert sound volume, in Settings");
 		sound.addActionListener(a -> setAlert(entry, settings.withSound(sound.isSelected())));
 		menu.add(sound);
 

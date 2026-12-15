@@ -3,8 +3,8 @@ package com.improvedbuffstimers.alert;
 import net.runelite.api.SoundEffectID;
 
 /**
- * The sounds an alert can play. All are the game's own sound effects, so they follow the
- * in-game sound effect volume.
+ * The sounds an alert can play. All are the game's own sound effects, played at the plugin's
+ * own volume setting.
  */
 public enum AlertSound
 {

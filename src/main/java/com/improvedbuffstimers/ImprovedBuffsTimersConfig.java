@@ -207,6 +207,20 @@ public interface ImprovedBuffsTimersConfig extends Config
 		return 16;
 	}
 
+	@Range(min = 1, max = 100)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "alertVolume",
+		name = "Alert sound volume",
+		description = "How loud alert sounds are. This is separate from the game's own sound effect volume,"
+			+ " so alerts can be heard even with game sounds turned down or muted.",
+		position = 16
+	)
+	default int alertVolume()
+	{
+		return 100;
+	}
+
 	@ConfigItem(
 		keyName = "tzhaarStartTime",
 		name = "",
