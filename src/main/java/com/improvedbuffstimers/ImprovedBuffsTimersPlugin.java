@@ -3,6 +3,7 @@ package com.improvedbuffstimers;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
 import com.improvedbuffstimers.alert.AlertSettings;
+import com.improvedbuffstimers.alert.AlertSound;
 import com.improvedbuffstimers.alert.AlertStore;
 import com.improvedbuffstimers.alert.ExpiryWatcher;
 import com.improvedbuffstimers.effect.ActiveEffect;
@@ -47,7 +48,6 @@ import net.runelite.client.events.OverlayMenuClicked;
 import net.runelite.client.Notifier;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.ui.components.colorpicker.ColorPickerManager;
-import net.runelite.api.SoundEffectID;
 import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
@@ -147,7 +147,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		applyConfig();
 		groups.start();
 
-		panel = new ConfigPanel(groups, alerts, this::applyAlerts, colorPickerManager, iconCache, this::isCoreTimersEnabled, this::openSettings);
+		panel = new ConfigPanel(groups, alerts, this::applyAlerts, this::previewSound, colorPickerManager, iconCache, this::isCoreTimersEnabled, this::openSettings);
 		navButton = NavigationButton.builder()
 			.tooltip("Improved Buffs & Timers")
 			.icon(Icons.panelIcon())
@@ -356,9 +356,21 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 			}
 			if (settings.isSound())
 			{
-				client.playSoundEffect(SoundEffectID.TOWN_CRIER_BELL_DING);
+				client.playSoundEffect(settings.soundOrDefault().soundEffectId());
 			}
 		}
+	}
+
+	/** Plays a sound once, so it can be heard while choosing one. Works only while logged in. */
+	private void previewSound(AlertSound sound)
+	{
+		clientThread.invoke(() ->
+		{
+			if (client.getGameState() == GameState.LOGGED_IN)
+			{
+				client.playSoundEffect(sound.soundEffectId());
+			}
+		});
 	}
 
 	/** Passes the per-effect flash colours to the overlays; call after alert settings change. */

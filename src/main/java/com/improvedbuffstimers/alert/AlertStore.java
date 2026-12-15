@@ -66,7 +66,7 @@ public class AlertStore
 				{
 					for (Map.Entry<String, AlertSettings> e : saved.entrySet())
 					{
-						if (e.getKey() != null && e.getValue() != null && e.getValue().isAny())
+						if (e.getKey() != null && e.getValue() != null && !e.getValue().isDefault())
 						{
 							loaded.put(e.getKey(), e.getValue());
 						}
@@ -90,8 +90,8 @@ public class AlertStore
 	public void set(String effectId, AlertSettings value)
 	{
 		final Map<String, AlertSettings> next = new HashMap<>(settings);
-		// Keep a chosen colour even with everything off, so switching flash back on remembers it
-		if (value.isAny() || value.getFlashRgb() != AlertSettings.DEFAULT_FLASH_RGB)
+		// Keep a chosen colour or sound even with everything off, so switching back on remembers it
+		if (!value.isDefault())
 		{
 			next.put(effectId, value);
 		}

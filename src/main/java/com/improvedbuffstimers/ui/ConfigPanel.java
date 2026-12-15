@@ -1,6 +1,7 @@
 package com.improvedbuffstimers.ui;
 
 import com.improvedbuffstimers.alert.AlertSettings;
+import com.improvedbuffstimers.alert.AlertSound;
 import com.improvedbuffstimers.alert.AlertStore;
 import com.improvedbuffstimers.effect.CatalogEntry;
 import com.improvedbuffstimers.effect.EffectCategory;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -42,10 +44,12 @@ import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JSpinner;
 import javax.swing.JToggleButton;
 import javax.swing.SpinnerNumberModel;
@@ -80,6 +84,7 @@ public class ConfigPanel extends PluginPanel
 	private final GroupManager groups;
 	private final AlertStore alerts;
 	private final Runnable alertsChanged;
+	private final Consumer<AlertSound> previewSound;
 	private final ColorPickerManager colorPickerManager;
 	private final IconCache icons;
 	private final BooleanSupplier coreTimersEnabled;
@@ -96,13 +101,16 @@ public class ConfigPanel extends PluginPanel
 
 	/**
 	 * @param alertsChanged run after an effect's alert settings change, so the overlays pick them up
+	 * @param previewSound  plays a sound once, when one is chosen
 	 */
-	public ConfigPanel(GroupManager groups, AlertStore alerts, Runnable alertsChanged, ColorPickerManager colorPickerManager,
+	public ConfigPanel(GroupManager groups, AlertStore alerts, Runnable alertsChanged, Consumer<AlertSound> previewSound,
+		ColorPickerManager colorPickerManager,
 		IconCache icons, BooleanSupplier coreTimersEnabled, Runnable openSettings)
 	{
 		this.groups = groups;
 		this.alerts = alerts;
 		this.alertsChanged = alertsChanged;
+		this.previewSound = previewSound;
 		this.colorPickerManager = colorPickerManager;
 		this.icons = icons;
 		this.coreTimersEnabled = coreTimersEnabled;
@@ -525,6 +533,20 @@ public class ConfigPanel extends PluginPanel
 		sound.setToolTipText("A bell, played through the game's sound effects");
 		sound.addActionListener(a -> setAlert(entry, settings.withSound(sound.isSelected())));
 		menu.add(sound);
+
+		final JMenu which = new JMenu("Sound: " + settings.soundOrDefault());
+		for (AlertSound option : AlertSound.values())
+		{
+			final JRadioButtonMenuItem item = new JRadioButtonMenuItem(option.toString(), option == settings.soundOrDefault());
+			item.addActionListener(a ->
+			{
+				// Choosing a sound means the user wants one, so it is switched on and played once
+				previewSound.accept(option);
+				setAlert(entry, alerts.get(entry.getId()).withSound(true).withSoundChoice(option));
+			});
+			which.add(item);
+		}
+		menu.add(which);
 
 		final JCheckBoxMenuItem flash = new JCheckBoxMenuItem("Flash its line", settings.isFlash());
 		flash.addActionListener(a -> setAlert(entry, settings.withFlash(flash.isSelected())));
