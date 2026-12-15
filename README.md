@@ -15,6 +15,7 @@ It tracks everything the built-in Timers & Buffs plugin does, plus the stat boos
 - **Expired timers stay briefly**: optionally keep a timer on show as "Expired" for a few seconds after it runs out, so you notice it has gone.
 - **Bar colours**: give any effect its own bar colour.
 - **Share and reset**: copy your whole setup, or a single group, as a line of text for someone else to paste in. Choose which parts to share or use: groups, positions, alerts and colours. Reset any part to its defaults, with an undo.
+- **Saved setups**: keep several whole setups under names, such as one for bossing and one for skilling, and switch between them from the top of the side panel.
 - **Alerts per effect**: have any timer send a RuneLite notification, play a sound of your choice, or flash its line in a colour you pick when it is about to run out.
 - **Growth direction**: each group can grow down, up, left or right, so it stays put against whichever edge of the screen you place it.
 

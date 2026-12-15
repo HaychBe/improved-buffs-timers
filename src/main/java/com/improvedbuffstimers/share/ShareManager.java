@@ -53,6 +53,9 @@ public class ShareManager
 
 	/** The setup as it was before the last paste or reset, for undoing it. Not kept between sessions. */
 	private SharePayload undo;
+	/** The saved setup that was current before the last paste, reset or load. */
+	private String undoCurrent;
+	private final SavedSetupStore saved;
 
 	/**
 	 * @param canvas the size of the game window, which positions are measured against
@@ -68,6 +71,8 @@ public class ShareManager
 		this.canvas = canvas;
 		this.alertsChanged = alertsChanged;
 		this.barColorsChanged = barColorsChanged;
+		this.saved = new SavedSetupStore(configManager, gson);
+		this.saved.load();
 		for (CatalogEntry entry : EffectCatalog.all())
 		{
 			knownEffects.add(entry.getId());
@@ -129,14 +134,14 @@ public class ShareManager
 	/** Applies the chosen parts of a setup read with {@link #read}. Can be undone once. */
 	public void apply(SharePayload payload, Set<SharePart> parts)
 	{
-		undo = build(EnumSet.allOf(SharePart.class), null);
+		remember();
 		applyParts(payload, parts);
 	}
 
 	/** Puts the chosen parts back to how the plugin starts out. Can be undone once. */
 	public void reset(Set<SharePart> parts)
 	{
-		undo = build(EnumSet.allOf(SharePart.class), null);
+		remember();
 		final SharePayload defaults = new SharePayload();
 		defaults.groups = new ArrayList<>();
 		defaults.disabled = new ArrayList<>();
@@ -170,7 +175,113 @@ public class ShareManager
 		{
 			undo = null;
 			applyParts(before, EnumSet.allOf(SharePart.class));
+			saved.setCurrent(undoCurrent);
 		}
+	}
+
+	private void remember()
+	{
+		undo = build(EnumSet.allOf(SharePart.class), null);
+		undoCurrent = saved.current();
+	}
+
+	// ---- saved setups ----
+
+	/** Reads the saved setups again, after the RuneLite profile changes. */
+	public void reloadSaved()
+	{
+		saved.load();
+		undo = null;
+	}
+
+	public List<String> savedNames()
+	{
+		return saved.names();
+	}
+
+	/** The setup last saved or loaded, or null. It is a snapshot: later changes are not in it until it is saved again. */
+	@Nullable
+	public String currentSaved()
+	{
+		return saved.current();
+	}
+
+	public boolean hasSaved(String name)
+	{
+		return saved.has(name);
+	}
+
+	public boolean savedFull()
+	{
+		return saved.isFull();
+	}
+
+	/** Saves everything as it is now under a name, replacing a setup that already has that name. */
+	public void saveAs(String name)
+	{
+		saved.put(name, ShareCodec.encode(gson, build(EnumSet.allOf(SharePart.class), null)));
+		saved.setCurrent(name);
+	}
+
+	/** Keeps the chosen parts of a pasted setup under a name, without using it now. */
+	public void keep(String name, SharePayload payload, Set<SharePart> parts)
+	{
+		final SharePayload p = new SharePayload();
+		if (parts.contains(SharePart.GROUPS))
+		{
+			p.groups = payload.groups;
+		}
+		if (parts.contains(SharePart.POSITIONS))
+		{
+			p.positions = payload.positions;
+		}
+		if (parts.contains(SharePart.EFFECT_SETTINGS))
+		{
+			p.disabled = payload.disabled;
+			p.alerts = payload.alerts;
+			p.barColors = payload.barColors;
+		}
+		if (parts.contains(SharePart.APPEARANCE))
+		{
+			p.appearance = payload.appearance;
+		}
+		saved.put(name, ShareCodec.encode(gson, p));
+	}
+
+	/** The text to share for a saved setup, or null when there is none of that name. */
+	@Nullable
+	public String savedText(String name)
+	{
+		return saved.data(name);
+	}
+
+	/** Reads a saved setup. Nothing is changed until {@link #load}. */
+	public SharePayload readSaved(String name) throws ShareException
+	{
+		final String data = saved.data(name);
+		if (data == null)
+		{
+			throw new ShareException("That saved setup no longer exists.");
+		}
+		return read(data);
+	}
+
+	/** Switches to the chosen parts of a saved setup read with {@link #readSaved}. Can be undone once. */
+	public void load(String name, SharePayload payload, Set<SharePart> parts)
+	{
+		remember();
+		applyParts(payload, parts);
+		saved.setCurrent(name);
+	}
+
+	public void renameSaved(String from, String to)
+	{
+		saved.rename(from, to);
+	}
+
+	public void deleteSaved(String name)
+	{
+		saved.remove(name);
 	}
 
 	private SharePayload build(Set<SharePart> parts, @Nullable EffectGroup only)

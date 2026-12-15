@@ -332,6 +332,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		applyAlerts();
 		barColors.load();
 		applyBarColors();
+		share.reloadSaved();
 		refreshPanel();
 	}
 

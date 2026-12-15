@@ -36,6 +36,19 @@ What happens depends on what was shared:
 - **A whole setup**: each part you tick replaces what you have. Parts you leave unticked are untouched, so you can take someone's groups and keep your own positions.
 - **A single group**: it is added to your groups. If you already have a group with that name, that group is updated instead. The effects it holds are taken out of the groups they were in.
 
+## Saved setups
+
+You can keep several whole setups and switch between them, for example one for bossing and one for skilling. They are under **SETUP** at the top of the side panel.
+
+- **Save one**: click the three dots beside the list and choose **Save as a new setup...**. It keeps your groups, positions, per-effect choices and look as they are now.
+- **Switch**: pick a setup from the list. Everything changes to how it was saved.
+- **Change one**: a saved setup is a snapshot. Moving a group or changing a style afterwards does not alter it. To keep your changes choose **Save changes to "name"**; to drop them choose **Go back to the saved version**.
+- **Share one**: **Copy to share** copies the saved setup as text.
+- **Keep one you were sent**: when pasting a whole setup, click **Save for later** instead of **Use it now** to add it to your list without switching to it.
+- **Take part of one**: **Load only some parts...** lets you take, say, just the positions from a saved setup.
+
+Switching can be undone with **Undo last paste, load or reset** in the Share menu. Saved setups belong to your RuneLite profile, and you can keep up to 20.
+
 ## Positions and different window sizes
 
 Copying, pasting or resetting positions needs you to be logged in, because they are measured against the game view.
@@ -48,7 +61,7 @@ Click **Share**, then **Reset to defaults...**, and tick the parts to reset. Res
 
 ## Undo
 
-**Undo last paste or reset**, in the same menu, puts everything back exactly as it was. It is available until you close RuneLite.
+**Undo last paste, load or reset**, in the same menu, puts everything back exactly as it was. It is available until you close RuneLite.
 
 ## Is pasted text safe?
 

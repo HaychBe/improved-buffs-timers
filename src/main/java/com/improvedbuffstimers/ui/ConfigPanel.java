@@ -89,6 +89,8 @@ import net.runelite.client.ui.components.colorpicker.RuneliteColorPicker;
 public class ConfigPanel extends PluginPanel
 {
 	private static final int MAX_NAME_LENGTH = 30;
+	/** Shown in the list of setups while none has been saved or loaded. */
+	private static final String NO_SETUP = "Not saved";
 	private static final int EFFECT_ICON_SIZE = 16;
 	private static final int LABEL_WIDTH = 52;
 	private static final int ICON_REPAINT_DELAY_MILLIS = 800;
@@ -117,6 +119,9 @@ public class ConfigPanel extends PluginPanel
 	private final JPanel hintRow;
 	private final IconTextField search = new IconTextField();
 	private final JPanel list = new JPanel();
+	private final JComboBox<String> setups = new JComboBox<>();
+	/** Set while the list of setups is being filled in, so that doing so does not count as choosing one. */
+	private boolean fillingSetups;
 	/** Icons load in the background, so the list is painted once more shortly after it is built. */
 	private final Timer iconRepaint;
 
@@ -233,6 +238,27 @@ public class ConfigPanel extends PluginPanel
 		});
 		root.add(left(spaced(search, 10)));
 
+		root.add(left(spaced(text("SETUP", ColorScheme.LIGHT_GRAY_COLOR), 4)));
+		final JPanel setupRow = new JPanel(new BorderLayout(4, 0));
+		setupRow.setOpaque(false);
+		setups.setPrototypeDisplayValue(NO_SETUP);
+		setups.setToolTipText("Switch to a setup you saved. Changes you make afterwards are not saved into it until you choose to.");
+		setups.addActionListener(e ->
+		{
+			final Object choice = setups.getSelectedItem();
+			if (!fillingSetups && choice != null && !NO_SETUP.equals(choice) && !choice.equals(share.currentSaved()))
+			{
+				loadSetup((String) choice, false);
+				refreshSetups();
+			}
+		});
+		setupRow.add(setups, BorderLayout.CENTER);
+		final JButton setupMenu = iconButton(new DotsIcon());
+		setupMenu.setToolTipText("Save, rename, delete or share setups");
+		setupMenu.addActionListener(e -> setupMenu().show(setupMenu, 0, setupMenu.getHeight()));
+		setupRow.add(setupMenu, BorderLayout.EAST);
+		root.add(left(spaced(setupRow, 10)));
+
 		final JPanel groupsHeader = new JPanel(new BorderLayout());
 		groupsHeader.setOpaque(false);
 		groupsHeader.add(text("GROUPS", ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.WEST);
@@ -273,6 +299,7 @@ public class ConfigPanel extends PluginPanel
 	{
 		noteRow.setVisible(coreTimersEnabled.getAsBoolean());
 		refreshLayoutMode();
+		refreshSetups();
 		rebuildList();
 	}
 
@@ -512,7 +539,7 @@ public class ConfigPanel extends PluginPanel
 		reset.addActionListener(e -> resetSetup());
 		menu.add(reset);
 
-		final JMenuItem undo = new JMenuItem("Undo last paste or reset");
+		final JMenuItem undo = new JMenuItem("Undo last paste, load or reset");
 		undo.setEnabled(share.canUndo());
 		undo.setToolTipText("Puts everything back as it was. Available until you close RuneLite.");
 		undo.addActionListener(e ->
@@ -587,7 +614,12 @@ public class ConfigPanel extends PluginPanel
 			return;
 		}
 
-		final String text = share.export(parts, only);
+		offerText(share.export(parts, only));
+	}
+
+	/** Puts shared text on the clipboard and says so, or shows it to copy by hand. */
+	private void offerText(String text)
+	{
 		try
 		{
 			Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
@@ -601,6 +633,220 @@ public class ConfigPanel extends PluginPanel
 		JOptionPane.showMessageDialog(this, wrap("Copied to the clipboard (" + text.length() + " characters). "
 			+ "Send it to whoever you are sharing with; they use <b>Share</b>, then <b>Paste a setup</b>.", 300),
 			"Improved Buffs & Timers", JOptionPane.INFORMATION_MESSAGE);
+	}
+
+	// ---- saved setups ----
+
+	private void refreshSetups()
+	{
+		fillingSetups = true;
+		setups.removeAllItems();
+		final String current = share.currentSaved();
+		if (current == null)
+		{
+			setups.addItem(NO_SETUP);
+		}
+		for (String name : share.savedNames())
+		{
+			setups.addItem(name);
+		}
+		setups.setSelectedItem(current != null ? current : NO_SETUP);
+		fillingSetups = false;
+	}
+
+	private JPopupMenu setupMenu()
+	{
+		final String current = share.currentSaved();
+		final JPopupMenu menu = new JPopupMenu();
+
+		final JMenuItem saveNew = new JMenuItem("Save as a new setup...");
+		saveNew.setToolTipText("Keep your groups, positions and settings as they are now, under a name");
+		saveNew.addActionListener(e -> saveSetupAs());
+		menu.add(saveNew);
+
+		final JMenuItem update = new JMenuItem(current != null ? "Save changes to \"" + current + "\"" : "Save changes");
+		update.setToolTipText("Replace the saved setup with how things are now");
+		update.setEnabled(current != null);
+		update.addActionListener(e ->
+		{
+			if (canSavePositions())
+			{
+				share.saveAs(current);
+			}
+		});
+		menu.add(update);
+
+		final JMenuItem reload = new JMenuItem("Go back to the saved version");
+		reload.setToolTipText("Drop the changes made since this setup was saved or loaded");
+		reload.setEnabled(current != null);
+		reload.addActionListener(e -> loadSetup(current, false));
+		menu.add(reload);
+
+		final JMenuItem some = new JMenuItem("Load only some parts...");
+		some.setToolTipText("Take just the groups, positions or settings from a saved setup");
+		some.setEnabled(!share.savedNames().isEmpty());
+		some.addActionListener(e ->
+		{
+			final String name = pickSetup("Which setup do you want parts of?");
+			if (name != null)
+			{
+				loadSetup(name, true);
+			}
+		});
+		menu.add(some);
+
+		menu.addSeparator();
+		final JMenuItem copy = new JMenuItem("Copy to share");
+		copy.setToolTipText("Copy the saved setup as text, for someone else to paste in");
+		copy.setEnabled(current != null);
+		copy.addActionListener(e ->
+		{
+			final String text = share.savedText(current);
+			if (text != null)
+			{
+				offerText(text);
+			}
+		});
+		menu.add(copy);
+
+		final JMenuItem rename = new JMenuItem("Rename...");
+		rename.setEnabled(current != null);
+		rename.addActionListener(e ->
+		{
+			final String name = askName("New name for this setup", current);
+			if (name == null || name.equals(current))
+			{
+				return;
+			}
+			if (share.hasSaved(name) && !name.equalsIgnoreCase(current))
+			{
+				JOptionPane.showMessageDialog(this, "You already have a setup with that name.", "Improved Buffs & Timers", JOptionPane.WARNING_MESSAGE);
+				return;
+			}
+			share.renameSaved(current, name);
+			refreshSetups();
+		});
+		menu.add(rename);
+
+		final JMenuItem delete = new JMenuItem("Delete");
+		delete.setToolTipText("Remove the saved setup. What is on screen stays as it is.");
+		delete.setEnabled(current != null);
+		delete.addActionListener(e ->
+		{
+			if (JOptionPane.showConfirmDialog(this, wrap("Delete the saved setup <b>" + escape(current) + "</b>? "
+				+ "Your groups stay as they are on screen. This cannot be undone.", 280), "Delete setup",
+				JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION)
+			{
+				share.deleteSaved(current);
+				refreshSetups();
+			}
+		});
+		menu.add(delete);
+		return menu;
+	}
+
+	/** Asks for a name for a setup, and for a yes before replacing one. Returns null when the user backs out. */
+	@Nullable
+	private String askSetupName(String prompt, String initial)
+	{
+		final String name = askName(prompt, initial);
+		if (name == null)
+		{
+			return null;
+		}
+		if (share.hasSaved(name))
+		{
+			return JOptionPane.showConfirmDialog(this, wrap("You already have a setup called <b>" + escape(name) + "</b>. Replace it?", 280),
+				"Improved Buffs & Timers", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION ? name : null;
+		}
+		if (share.savedFull())
+		{
+			JOptionPane.showMessageDialog(this, wrap("You have as many saved setups as the plugin keeps. Delete one first.", 280),
+				"Improved Buffs & Timers", JOptionPane.WARNING_MESSAGE);
+			return null;
+		}
+		return name;
+	}
+
+	private void saveSetupAs()
+	{
+		if (!canSavePositions())
+		{
+			return;
+		}
+		final String name = askSetupName("Name for this setup", "My setup");
+		if (name != null)
+		{
+			share.saveAs(name);
+			refreshSetups();
+		}
+	}
+
+	/** Saving includes where the groups are, which can only be read while the game is showing. */
+	private boolean canSavePositions()
+	{
+		if (share.positionsReadable())
+		{
+			return true;
+		}
+		JOptionPane.showMessageDialog(this, wrap("Log in first, so that where your groups are on screen can be saved too.", 280),
+			"Improved Buffs & Timers", JOptionPane.INFORMATION_MESSAGE);
+		return false;
+	}
+
+	@Nullable
+	private String pickSetup(String prompt)
+	{
+		final Object[] names = share.savedNames().toArray();
+		final Object choice = JOptionPane.showInputDialog(this, prompt, "Improved Buffs & Timers",
+			JOptionPane.PLAIN_MESSAGE, null, names, share.currentSaved());
+		return choice != null ? choice.toString() : null;
+	}
+
+	/**
+	 * Switches to a saved setup.
+	 *
+	 * @param choose true to ask which parts to load; false to load all of it
+	 */
+	private void loadSetup(String name, boolean choose)
+	{
+		final SharePayload payload;
+		try
+		{
+			payload = share.readSaved(name);
+		}
+		catch (ShareException e)
+		{
+			JOptionPane.showMessageDialog(this, wrap(e.getMessage(), 300), "Improved Buffs & Timers", JOptionPane.WARNING_MESSAGE);
+			return;
+		}
+
+		Set<SharePart> parts = ShareManager.partsIn(payload);
+		if (choose)
+		{
+			final Map<SharePart, JCheckBox> boxes = new EnumMap<>(SharePart.class);
+			final JPanel chooser = partChooser("Choose which parts of <b>" + escape(name) + "</b> to load. Each ticked part "
+				+ "<b>replaces</b> what you have now.<br><br>You can undo this from the Share menu until you close RuneLite.", parts, parts, boxes);
+			if (JOptionPane.showConfirmDialog(this, chooser, "Load a setup",
+				JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION)
+			{
+				return;
+			}
+			parts = chosen(boxes);
+			if (parts.isEmpty() || !positionsUsable(parts))
+			{
+				return;
+			}
+		}
+		else if (parts.contains(SharePart.POSITIONS) && !share.positionsReadable())
+		{
+			JOptionPane.showMessageDialog(this, wrap("Positions are measured against the game view, so switching setups needs you to be "
+				+ "logged in. Log in and try again, or use <b>Load only some parts</b> from the menu beside the list.", 300),
+				"Improved Buffs & Timers", JOptionPane.INFORMATION_MESSAGE);
+			return;
+		}
+		share.load(name, payload, parts);
+		rebuild();
 	}
 
 	private void pasteSetup()
@@ -652,12 +898,28 @@ public class ConfigPanel extends PluginPanel
 		}
 		final JPanel chooser = partChooser(explanation + "<br><br>You can undo this from the Share menu until you close RuneLite.",
 			offered, offered, boxes);
-		if (JOptionPane.showConfirmDialog(this, chooser, "Paste a setup",
-			JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION)
+		// A whole setup can be kept for later instead; a single group only makes sense added to what is here
+		final Object[] options = payload.one ? new Object[]{"Use it now", "Cancel"} : new Object[]{"Use it now", "Save for later", "Cancel"};
+		final int answer = JOptionPane.showOptionDialog(this, chooser, "Paste a setup",
+			JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
+		final Set<SharePart> parts = chosen(boxes);
+		if (answer == 1 && !payload.one)
+		{
+			if (!parts.isEmpty())
+			{
+				final String name = askSetupName("Name for this setup", "Shared setup");
+				if (name != null)
+				{
+					share.keep(name, payload, parts);
+					refreshSetups();
+				}
+			}
+			return;
+		}
+		if (answer != 0)
 		{
 			return;
 		}
-		final Set<SharePart> parts = chosen(boxes);
 		if (!parts.isEmpty() && positionsUsable(parts))
 		{
 			share.apply(payload, parts);
