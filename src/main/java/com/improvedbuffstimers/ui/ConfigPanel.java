@@ -11,6 +11,7 @@ import com.improvedbuffstimers.group.GroupAnchor;
 import com.improvedbuffstimers.group.GroupManager;
 import com.improvedbuffstimers.group.GroupSort;
 import com.improvedbuffstimers.group.GroupStyle;
+import com.improvedbuffstimers.group.Samples;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -149,8 +150,26 @@ public class ConfigPanel extends PluginPanel
 		actions.add(settings);
 		root.add(left(spaced(actions, 6)));
 
-		hintRow = left(spaced(text(wrap("Hold Alt and drag a group in the game to move it. "
-			+ "Turn layout mode off when you are done.", 175), ColorScheme.LIGHT_GRAY_COLOR), 6));
+		// Tools for trying things out, shown only while layout mode is on
+		final JPanel tools = new JPanel();
+		tools.setLayout(new BoxLayout(tools, BoxLayout.Y_AXIS));
+		tools.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		tools.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 6));
+		tools.add(left(text(wrap("Hold Alt and drag a group in the game to move it. "
+			+ "Groups with nothing active show stand-in effects.", 160), ColorScheme.LIGHT_GRAY_COLOR)));
+		tools.add(Box.createVerticalStrut(6));
+		final JSpinner standIns = new JSpinner(new SpinnerNumberModel(groups.getSampleCount(), 1, Samples.MAX_COUNT, 1));
+		standIns.setToolTipText("How many stand-in effects each group shows. Change it to see how a group grows, wraps and sorts.");
+		standIns.addChangeListener(e -> groups.setSampleCount((Integer) standIns.getValue()));
+		tools.add(left(labelled("Stand-ins", standIns)));
+		tools.add(Box.createVerticalStrut(4));
+		final JButton test = small("Test expiry");
+		test.setToolTipText("<html>Counts every stand-in down through the warning time until it runs out,<br>"
+			+ "so you can see the colour change and flashing, and get any alerts you have set.<br>"
+			+ "Effects with an alert set are used as stand-ins first.</html>");
+		test.addActionListener(e -> groups.startTestCountdown());
+		tools.add(left(test));
+		hintRow = left(spaced(tools, 8));
 		root.add(hintRow);
 
 		search.setIcon(IconTextField.Icon.SEARCH);

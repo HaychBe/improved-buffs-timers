@@ -16,7 +16,6 @@ import com.improvedbuffstimers.overlay.IconGridRenderer;
 import com.improvedbuffstimers.overlay.RenderOptions;
 import com.improvedbuffstimers.overlay.StyleRenderer;
 import com.improvedbuffstimers.overlay.TextListRenderer;
-import java.awt.Color;
 import java.awt.Point;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,6 +25,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import java.util.concurrent.ConcurrentHashMap;
 import net.runelite.client.config.ConfigManager;
@@ -42,8 +42,8 @@ public class GroupManager
 	private static final String DISABLED_KEY = "disabledEffects";
 	/** Prefix of the keys holding each group's fixed corner; see {@link #saveCorner}. */
 	public static final String CORNER_KEY_PREFIX = "anchorCorner_";
-	private static final int SAMPLE_COUNT = 3;
-	private static final long SAMPLE_TOTAL_MILLIS = 10 * 60_000;
+	/** A test countdown runs through at least this much warning, even with the colour warning off. */
+	private static final long MIN_TEST_WARNING_MILLIS = 1000;
 
 	private final Plugin plugin;
 	private final OverlayManager overlayManager;
@@ -60,6 +60,9 @@ public class GroupManager
 	private volatile Set<String> disabled = Collections.emptySet();
 	private volatile boolean layoutMode;
 	private volatile long layoutModeSince;
+	private volatile int sampleCount = Samples.DEFAULT_COUNT;
+	private volatile long testStart;
+	private volatile Predicate<String> sampleFirst = id -> false;
 
 	public GroupManager(Plugin plugin, OverlayManager overlayManager, ConfigManager configManager, Gson gson,
 		EffectFeed feed, IconCache icons, RenderOptions options, Runnable openPanel)
@@ -206,35 +209,69 @@ public class GroupManager
 	}
 
 	/** Stand-in effects drawn in layout mode, so a group with nothing active can still be seen and dragged. */
-	public List<ActiveEffect> samplesFor(EffectGroup group)
+public List<ActiveEffect> samplesFor(EffectGroup group)
 	{
-		return samples.computeIfAbsent(group.getId(), id ->
+		final long test = testStart;
+		if (test > 0 && System.currentTimeMillis() > Samples.testEnd(test, testWarningMillis(), sampleCount))
 		{
-			final List<ActiveEffect> list = new ArrayList<>();
-			boolean shownTimedBoost = false;
-			for (CatalogEntry entry : membersOf(group))
+			// The test countdown has run out: go back to the ordinary stand-ins
+			testStart = 0;
+			samples.clear();
+		}
+		return samples.computeIfAbsent(group.getId(), id -> Samples.build(membersOf(group), sampleCount,
+			disabled::contains, sampleFirst, feed.isLinkBoosts(), layoutModeSince, testStart, testWarningMillis()));
+	}
+
+	private long testWarningMillis()
+	{
+		return Math.max(MIN_TEST_WARNING_MILLIS, options.warningMillis);
+	}
+
+	public int getSampleCount()
+	{
+		return sampleCount;
+	}
+
+	/** How many stand-in effects each group shows in layout mode. */
+	public void setSampleCount(int count)
+	{
+		sampleCount = Math.max(1, Math.min(Samples.MAX_COUNT, count));
+		samples.clear();
+	}
+
+	/** Effects to prefer as stand-ins: those with an alert set, so the alert can be tried. */
+	public void setSampleFirst(Predicate<String> sampleFirst)
+	{
+		this.sampleFirst = sampleFirst;
+		samples.clear();
+	}
+
+	/**
+	 * Restarts every stand-in just above the warning time and lets it run out, so the warning
+	 * colour, flashing and alerts can be seen without waiting for a real timer.
+	 */
+	public void startTestCountdown()
+	{
+		testStart = System.currentTimeMillis();
+		samples.clear();
+	}
+
+	/** The stand-ins of every group while a test countdown is running; empty otherwise. */
+	public List<ActiveEffect> testSamples()
+	{
+		if (!layoutMode || testStart == 0)
+		{
+			return Collections.emptyList();
+		}
+		final List<ActiveEffect> all = new ArrayList<>();
+		for (EffectGroup group : model.getGroups())
+		{
+			if (group.getStyle() != GroupStyle.HIDDEN)
 			{
-				if (list.size() == SAMPLE_COUNT)
-				{
-					break;
-				}
-				if (disabled.contains(entry.getId()))
-				{
-					continue;
-				}
-				final boolean boost = entry.getCategory() == EffectCategory.BOOST && entry.getIcon() != null;
-				// With potion timers combined into boosts, the first stand-in boost shows what
-				// that looks like (a boost held up by a timed potion); the rest are plain boosts.
-				final boolean timed = !boost || (feed.isLinkBoosts() && !shownTimedBoost);
-				shownTimedBoost |= boost && timed;
-				// Staggered end times so each style shows a spread of "time left"
-				final long left = SAMPLE_TOTAL_MILLIS * (SAMPLE_COUNT - list.size()) / (SAMPLE_COUNT + 1);
-				list.add(new ActiveEffect(entry.getId(), entry.getName(), entry.getCategory(), entry.getIcon(),
-					timed ? layoutModeSince + left : 0, timed ? SAMPLE_TOTAL_MILLIS : 0,
-					boost ? "+5" : null, boost ? Color.GREEN : null));
+				all.addAll(samplesFor(group));
 			}
-			return Collections.unmodifiableList(list);
-		});
+		}
+		return all;
 	}
 
 	/** Call when a display setting changes, so layout mode's stand-ins match it. */
@@ -272,6 +309,7 @@ public class GroupManager
 	public void setLayoutMode(boolean on)
 	{
 		layoutModeSince = System.currentTimeMillis();
+		testStart = 0;
 		samples.clear();
 		layoutMode = on;
 	}

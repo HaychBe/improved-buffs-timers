@@ -123,6 +123,8 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	private EffectFeed feed;
 	private AlertStore alerts;
 	private final ExpiryWatcher expiryWatcher = new ExpiryWatcher();
+	/** Watches layout mode's stand-ins during a test countdown, so alerts can be tried. */
+	private final ExpiryWatcher sampleWatcher = new ExpiryWatcher();
 	private GroupManager groups;
 	private ConfigPanel panel;
 	private NavigationButton navButton;
@@ -141,6 +143,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		alerts.load();
 		expiryWatcher.reset();
 		groups = new GroupManager(this, overlayManager, configManager, gson, feed, iconCache, options, this::openPanel);
+		groups.setSampleFirst(id -> alerts.get(id).isAny());
 		applyConfig();
 		groups.start();
 
@@ -332,7 +335,13 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	private void fireAlerts()
 	{
 		final long threshold = Math.max(MIN_ALERT_MILLIS, config.warningSeconds() * 1000L);
-		final List<ActiveEffect> due = expiryWatcher.check(effects.getActive(), System.currentTimeMillis(), threshold);
+		final long now = System.currentTimeMillis();
+		runAlerts(expiryWatcher.check(effects.getActive(), now, threshold));
+		runAlerts(sampleWatcher.check(groups.testSamples(), now, threshold));
+	}
+
+	private void runAlerts(List<ActiveEffect> due)
+	{
 		for (int i = 0, n = due.size(); i < n; i++)
 		{
 			final ActiveEffect effect = due.get(i);
@@ -356,6 +365,11 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	private void applyAlerts()
 	{
 		options.flashColors = alerts.flashColors(config.linkBoostTimers());
+		if (groups != null)
+		{
+			// Stand-ins favour effects with an alert set, so they may need choosing again
+			groups.settingsChanged();
+		}
 	}
 
 	private void openPanel()
