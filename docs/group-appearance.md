@@ -34,6 +34,13 @@ For the icon grid and compact styles: how many effects sit side by side before a
 
 ## Settings that apply to every group
 
-Click **Settings** at the top of the panel for colours, font, text size, icon and bar sizes. These are shared by all groups.
+Click **Settings** at the top of the panel for colours, font, text size, icon and bar sizes. These are shared by all groups. Two are worth knowing about:
+
+- **Text list background**: how solid the panel behind the text list is. 100 matches RuneLite's own overlays, and 0 removes it.
+- **Icon grid: time inside icon**: draws the time on top of each icon instead of underneath, which makes the grid shorter.
+
+## One effect's bar colour
+
+Bars are coloured by category. To give one effect its own colour, click the three dots beside it and choose **Bar colour...**. **Use the usual bar colour** in the same menu puts it back.
 
 Next: [Make your own group](custom-groups.md)

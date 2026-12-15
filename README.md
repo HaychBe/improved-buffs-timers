@@ -12,6 +12,8 @@ It tracks everything the built-in Timers & Buffs plugin does, plus the stat boos
 - **Combined potion timers**: a timed potion's time left can be shown on the stats it boosts ("Ranged +12 3:54") instead of as a separate timer.
 - **Per-effect on/off**: untick any effect you never want to see.
 - **Expiry warning**: timers change colour, and optionally flash, when they are about to run out.
+- **Expired timers stay briefly**: optionally keep a timer on show as "Expired" for a few seconds after it runs out, so you notice it has gone.
+- **Bar colours**: give any effect its own bar colour.
 - **Alerts per effect**: have any timer send a RuneLite notification, play a sound of your choice, or flash its line in a colour you pick when it is about to run out.
 - **Growth direction**: each group can grow down, up, left or right, so it stays put against whichever edge of the screen you place it.
 
@@ -23,7 +25,7 @@ It tracks everything the built-in Timers & Buffs plugin does, plus the stat boos
 4. Click the three dots beside an effect to move it to another group, pop it out on its own, or set its alerts.
 5. Still in layout mode, click **Test expiry** to see how your warnings and alerts look and sound.
 
-Colours, sizes, font, the expiry warning, alert sound volume and stat boost options are in the plugin's settings. Alerts go off when a timer drops under the **Warn when under** time.
+Colours, sizes, font, the text list's background, the expiry warning, alert sound volume and stat boost options are in the plugin's settings. Alerts go off when a timer drops under the **Warn when under** time.
 
 If the built-in **Timers & Buffs** plugin is also on, you will see everything twice. Turn it off in the plugin list; this plugin cannot do that for you.
 
@@ -49,10 +51,7 @@ Short step-by-step guides:
 Ideas that are not built yet:
 
 - **Per-group appearance**: let a group override the font, text size, colours and sizes, which are currently the same for every group.
-- **Linger on expiry**: keep a timer visible for a few seconds as "Expired" instead of it vanishing.
 - **Share and reset layouts**: copy a whole setup as text for someone else to paste in, and a button to reset to the defaults.
-- **Background options**: a toggle and opacity for the text list's background, and an option to show the time inside the icon in the icon grid.
-- **Per-effect bar colour**: bars are currently coloured by category only.
 - **The same effect in several groups**: an effect currently belongs to one group. Allowing copies would let a small group repeat a few timers from your main lists.
 - **Place-specific groups**: a group that only shows in places you choose, such as a "Vorkath" group with Vengeance and antifire that appears when you enter the fight. Places would come from a built-in list of common bosses and activities, or be added by standing there and clicking a button, which remembers that whole area of the map rather than one tile. The group disappears when you leave or teleport away, and your everyday groups can be hidden while it is showing.
 
