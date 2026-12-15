@@ -53,6 +53,8 @@ Ideas that are not built yet:
 - **Share and reset layouts**: copy a whole setup as text for someone else to paste in, and a button to reset to the defaults.
 - **Background options**: a toggle and opacity for the text list's background, and an option to show the time inside the icon in the icon grid.
 - **Per-effect bar colour**: bars are currently coloured by category only.
+- **The same effect in several groups**: an effect currently belongs to one group. Allowing copies would let a small group repeat a few timers from your main lists.
+- **Place-specific groups**: a group that only shows in places you choose, such as a "Vorkath" group with Vengeance and antifire that appears when you enter the fight. Places would be set by standing there and clicking a button, with an option to hide your everyday groups while it is showing.
 
 ## Licence
 
