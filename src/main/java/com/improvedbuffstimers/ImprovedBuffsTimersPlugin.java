@@ -123,7 +123,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		applyConfig();
 		groups.start();
 
-		panel = new ConfigPanel(groups, this::isCoreTimersEnabled, this::openSettings);
+		panel = new ConfigPanel(groups, iconCache, this::isCoreTimersEnabled, this::openSettings);
 		navButton = NavigationButton.builder()
 			.tooltip("Improved Buffs & Timers")
 			.icon(Icons.panelIcon())

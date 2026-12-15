@@ -25,7 +25,7 @@ public class IconCache
 
 	private static final class Entry
 	{
-		BufferedImage source;
+		volatile BufferedImage source;
 		volatile boolean ready;
 		final Map<Integer, BufferedImage> scaled = new HashMap<>();
 	}
@@ -44,10 +44,12 @@ public class IconCache
 	}
 
 	/**
+	 * Safe to call from both the game's drawing thread and the side panel.
+	 *
 	 * @return the icon fitted inside a square of the given size, or null while it is still loading
 	 */
 	@Nullable
-	public BufferedImage get(@Nullable IconRef ref, int size)
+	public synchronized BufferedImage get(@Nullable IconRef ref, int size)
 	{
 		if (ref == null || size <= 0)
 		{
@@ -74,7 +76,7 @@ public class IconCache
 		return img;
 	}
 
-	public void clear()
+	public synchronized void clear()
 	{
 		entries.clear();
 	}
