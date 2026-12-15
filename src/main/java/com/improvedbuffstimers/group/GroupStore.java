@@ -29,6 +29,7 @@ public final class GroupStore
 		GroupSort sort;
 		GroupAnchor anchor;
 		Integer columns;
+		GroupLook look;
 		List<EffectCategory> categories;
 		List<String> effects;
 	}
@@ -49,6 +50,7 @@ public final class GroupStore
 			saved.sort = group.getSort();
 			saved.anchor = group.getAnchor();
 			saved.columns = group.getColumns();
+			saved.look = group.getLook().isEmpty() ? null : group.getLook();
 			saved.categories = new ArrayList<>(group.getCategories());
 			saved.effects = new ArrayList<>();
 			for (Map.Entry<String, String> e : model.getMoved().entrySet())
@@ -126,6 +128,7 @@ public final class GroupStore
 				{
 					group.setColumns(s.columns);
 				}
+				group.setLook(s.look);
 				groups.add(group);
 
 				if (s.effects != null)

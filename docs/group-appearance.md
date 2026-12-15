@@ -39,6 +39,21 @@ Click **Settings** at the top of the panel for colours, font, text size, icon an
 - **Text list background**: how solid the panel behind the text list is. 100 matches RuneLite's own overlays, and 0 removes it.
 - **Icon grid: time inside icon**: draws the time on top of each icon instead of underneath, which makes the grid shorter.
 
+## Give one group its own look
+
+Every group normally follows the settings above. To make one group different, open its card and click the button beside **Look**. More options appear:
+
+| Option | What it changes |
+|---|---|
+| Font | The font this group is drawn in |
+| Text size | 0 follows the plugin's settings; otherwise 8 to 32 |
+| Names, Times | The colour of effect names and of the time left. Click to choose a colour or go back to the usual one |
+| Icon size, Bar width, Bar height | Shown for the styles that use them. 0 follows the plugin's settings |
+
+Anything you leave alone keeps following the plugin's settings, so changing the font there still changes it for groups that have not picked their own. The button reads **Its own** once a group sets anything, and **Use the usual look** drops all of it.
+
+A group's look travels with it when you share the group or save a setup.
+
 ## One effect's bar colour
 
 Bars are coloured by category. To give one effect its own colour, click the three dots beside it and choose **Bar colour...**. **Use the usual bar colour** in the same menu puts it back.

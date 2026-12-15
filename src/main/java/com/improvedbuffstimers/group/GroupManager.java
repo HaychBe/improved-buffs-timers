@@ -354,6 +354,7 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			shared.sort = group.getSort();
 			shared.anchor = group.getAnchor();
 			shared.columns = group.getColumns();
+			shared.look = group.getLook().isEmpty() ? null : group.getLook();
 			shared.categories = new ArrayList<>(group.getCategories());
 			shared.effects = new ArrayList<>();
 			for (Map.Entry<String, String> e : model.getMoved().entrySet())
@@ -517,6 +518,7 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		{
 			target.setColumns(shared.columns);
 		}
+		target.setLook(shared.look);
 
 		final List<String> members = shared.members != null ? shared.members : shared.effects;
 		if (members != null)
@@ -720,6 +722,12 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		{
 			configManager.setConfiguration(ImprovedBuffsTimersConfig.GROUP, key, corner.x + "," + corner.y);
 		}
+	}
+
+	public void setLook(EffectGroup group, GroupLook look)
+	{
+		group.setLook(look);
+		changed();
 	}
 
 	public void setColumns(EffectGroup group, int columns)

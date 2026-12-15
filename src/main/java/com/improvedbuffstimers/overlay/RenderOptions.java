@@ -1,5 +1,6 @@
 package com.improvedbuffstimers.overlay;
 
+import com.improvedbuffstimers.group.GroupLook;
 import java.awt.Color;
 import java.awt.Font;
 import java.util.Collections;
@@ -30,6 +31,35 @@ public class RenderOptions
 	public volatile int compactSize = 18;
 	/** Draw the time left on top of the icon in the icon grid, instead of underneath. */
 	public volatile boolean gridTimeInside;
+
+	/**
+	 * Makes this the plugin's settings with one group's own choices laid over them. Cheap enough
+	 * to do every frame: it only copies values.
+	 */
+	public RenderOptions copyFrom(RenderOptions base, GroupLook look)
+	{
+		showIcons = base.showIcons;
+		warningColor = base.warningColor;
+		warningMillis = base.warningMillis;
+		flashWarning = base.flashWarning;
+		lingerMillis = base.lingerMillis;
+		flashColors = base.flashColors;
+		barColors = base.barColors;
+		gridTimeInside = base.gridTimeInside;
+		backgroundColor = base.backgroundColor;
+
+		final Color name = look.nameColorValue();
+		nameColor = name != null ? name : base.nameColor;
+		final Color time = look.timeColorValue();
+		timeColor = time != null ? time : base.timeColor;
+		iconSize = look.getIconSize() != null ? look.getIconSize() : base.iconSize;
+		barWidth = look.getBarWidth() != null ? look.getBarWidth() : base.barWidth;
+		barHeight = look.getBarHeight() != null ? look.getBarHeight() : base.barHeight;
+		compactSize = look.getCompactSize() != null ? look.getCompactSize() : base.compactSize;
+		font = look.getFont() != null ? look.fontValue() : base.font;
+		textSize = look.getTextSize() != null ? look.getTextSize() : base.textSize;
+		return this;
+	}
 
 	private volatile Font font;
 	private volatile int textSize;

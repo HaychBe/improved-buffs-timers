@@ -2,6 +2,7 @@ package com.improvedbuffstimers.share;
 
 import com.improvedbuffstimers.effect.EffectCategory;
 import com.improvedbuffstimers.group.GroupAnchor;
+import com.improvedbuffstimers.group.GroupLook;
 import com.improvedbuffstimers.group.GroupSort;
 import com.improvedbuffstimers.group.GroupStyle;
 import java.util.List;
@@ -18,6 +19,8 @@ public class SharedGroup
 	public GroupSort sort;
 	public GroupAnchor anchor;
 	public Integer columns;
+	/** What the group sets for itself instead of following the plugin's settings; null for nothing. */
+	public GroupLook look;
 	/** Categories whose effects land in this group; empty for a group the user made. */
 	public List<EffectCategory> categories;
 	/** Effects moved into this group from elsewhere. */

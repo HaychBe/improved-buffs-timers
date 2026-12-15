@@ -9,12 +9,14 @@ import com.improvedbuffstimers.effect.IconCache;
 import com.improvedbuffstimers.effect.IconRef;
 import com.improvedbuffstimers.group.EffectGroup;
 import com.improvedbuffstimers.group.GroupAnchor;
+import com.improvedbuffstimers.group.GroupLook;
 import com.improvedbuffstimers.group.GroupManager;
 import com.improvedbuffstimers.group.GroupSort;
 import com.improvedbuffstimers.group.GroupStyle;
 import com.improvedbuffstimers.group.Samples;
 import com.improvedbuffstimers.overlay.BarColorStore;
 import com.improvedbuffstimers.overlay.BarRenderer;
+import com.improvedbuffstimers.overlay.FontChoice;
 import com.improvedbuffstimers.share.ShareCodec;
 import com.improvedbuffstimers.share.ShareException;
 import com.improvedbuffstimers.share.ShareManager;
@@ -114,6 +116,10 @@ public class ConfigPanel extends PluginPanel
 	private final Runnable openSettings;
 
 	private final Set<String> expanded = new HashSet<>();
+	/** Groups whose own-look options are showing. */
+	private final Set<String> lookOpen = new HashSet<>();
+	/** Stands for following the plugin's settings, in a list of choices. */
+	private static final String USUAL = "Same as the others";
 	private final JPanel noteRow;
 	private final JToggleButton layoutButton = new JToggleButton();
 	private final JPanel hintRow;
@@ -458,6 +464,23 @@ public class ConfigPanel extends PluginPanel
 				columns.setToolTipText("Icons per row");
 				columns.addChangeListener(e -> groups.setColumns(group, (Integer) columns.getValue()));
 				card.add(left(labelled("Per row", columns)));
+			}
+
+			card.add(Box.createVerticalStrut(4));
+			final JButton lookButton = small(lookSummary(group));
+			lookButton.setToolTipText("Give this group its own font, colours and sizes, instead of the ones in the plugin's settings");
+			lookButton.addActionListener(e ->
+			{
+				if (!lookOpen.remove(group.getId()))
+				{
+					lookOpen.add(group.getId());
+				}
+				rebuildList();
+			});
+			card.add(left(labelled("Look", lookButton)));
+			if (lookOpen.contains(group.getId()))
+			{
+				addLookRows(card, group, () -> lookButton.setText(lookSummary(group)));
 			}
 
 			card.add(Box.createVerticalStrut(8));
@@ -1120,6 +1143,173 @@ public class ConfigPanel extends PluginPanel
 		});
 		menu.add(colour);
 		return menu;
+	}
+
+	// ---- a group's own look ----
+
+	private static String lookSummary(EffectGroup group)
+	{
+		return group.getLook().isEmpty() ? USUAL : "Its own";
+	}
+
+	/**
+	 * The controls for what a group sets for itself. Each starts out following the plugin's settings.
+	 *
+	 * @param changed run after a change that does not redraw the list
+	 */
+	private void addLookRows(JPanel card, EffectGroup group, Runnable changed)
+	{
+		final GroupLook look = group.getLook();
+
+		card.add(Box.createVerticalStrut(4));
+		final JComboBox<Object> font = new JComboBox<>();
+		font.addItem(USUAL);
+		for (FontChoice choice : FontChoice.values())
+		{
+			font.addItem(choice);
+		}
+		font.setSelectedItem(look.getFont() != null ? look.getFont() : USUAL);
+		font.setFocusable(false);
+		font.addActionListener(e ->
+		{
+			final Object chosen = font.getSelectedItem();
+			groups.setLook(group, group.getLook().withFont(chosen instanceof FontChoice ? (FontChoice) chosen : null));
+			changed.run();
+		});
+		card.add(left(labelled("Font", font)));
+
+		card.add(Box.createVerticalStrut(4));
+		card.add(left(labelled("Text size", ownNumber(look.getTextSize(), GroupLook.MIN_TEXT_SIZE, GroupLook.MAX_TEXT_SIZE, value ->
+		{
+			groups.setLook(group, group.getLook().withTextSize(value));
+			changed.run();
+		}))));
+
+		card.add(Box.createVerticalStrut(4));
+		card.add(left(labelled("Names", ownColour(look.nameColorValue(), "Name colour for " + group.getName(),
+			rgb -> groups.setLook(group, group.getLook().withNameColor(rgb))))));
+		card.add(Box.createVerticalStrut(4));
+		card.add(left(labelled("Times", ownColour(look.timeColorValue(), "Time colour for " + group.getName(),
+			rgb -> groups.setLook(group, group.getLook().withTimeColor(rgb))))));
+
+		// Only the sizes that the group's style draws with
+		switch (group.getStyle())
+		{
+			case ICON_GRID:
+				card.add(Box.createVerticalStrut(4));
+				card.add(left(labelled("Icon size", ownNumber(look.getIconSize(), GroupLook.MIN_ICON_SIZE, GroupLook.MAX_ICON_SIZE, value ->
+				{
+					groups.setLook(group, group.getLook().withIconSize(value));
+					changed.run();
+				}))));
+				break;
+			case BARS:
+				card.add(Box.createVerticalStrut(4));
+				card.add(left(labelled("Bar width", ownNumber(look.getBarWidth(), GroupLook.MIN_BAR_WIDTH, GroupLook.MAX_BAR_WIDTH, value ->
+				{
+					groups.setLook(group, group.getLook().withBarWidth(value));
+					changed.run();
+				}))));
+				card.add(Box.createVerticalStrut(4));
+				card.add(left(labelled("Bar height", ownNumber(look.getBarHeight(), GroupLook.MIN_BAR_HEIGHT, GroupLook.MAX_BAR_HEIGHT, value ->
+				{
+					groups.setLook(group, group.getLook().withBarHeight(value));
+					changed.run();
+				}))));
+				break;
+			case COMPACT:
+				card.add(Box.createVerticalStrut(4));
+				card.add(left(labelled("Icon size", ownNumber(look.getCompactSize(), GroupLook.MIN_COMPACT_SIZE, GroupLook.MAX_COMPACT_SIZE, value ->
+				{
+					groups.setLook(group, group.getLook().withCompactSize(value));
+					changed.run();
+				}))));
+				break;
+			default:
+				break;
+		}
+
+		if (!look.isEmpty())
+		{
+			card.add(Box.createVerticalStrut(4));
+			final JButton clear = small("Use the usual look");
+			clear.setToolTipText("Drop everything this group sets for itself, including sizes for its other styles");
+			clear.addActionListener(e ->
+			{
+				groups.setLook(group, GroupLook.NONE);
+				rebuildList();
+			});
+			card.add(left(labelled("", clear)));
+		}
+	}
+
+	/**
+	 * A number box where 0 means following the plugin's settings. Stepping up from 0 goes straight
+	 * to the smallest size that can be drawn, and stepping below that goes back to 0.
+	 *
+	 * @param onChange given the new size, or null for following the settings
+	 */
+	private static JSpinner ownNumber(@Nullable Integer value, int min, int max, Consumer<Integer> onChange)
+	{
+		final int start = value != null ? value : 0;
+		final JSpinner spinner = new JSpinner(new SpinnerNumberModel(start, 0, max, 1));
+		spinner.setToolTipText("0 uses the size from the plugin's settings. Otherwise " + min + " to " + max + ".");
+		final int[] last = {start};
+		spinner.addChangeListener(e ->
+		{
+			final int v = (Integer) spinner.getValue();
+			if (v > 0 && v < min)
+			{
+				// Setting the value comes straight back here with one that can be used
+				spinner.setValue(last[0] == 0 ? min : 0);
+				return;
+			}
+			last[0] = v;
+			onChange.accept(v == 0 ? null : Integer.valueOf(v));
+		});
+		return spinner;
+	}
+
+	/**
+	 * A button showing a group's own colour, or that it follows the plugin's settings.
+	 *
+	 * @param onChange given the new colour as 0xRRGGBB, or null for following the settings
+	 */
+	private JButton ownColour(@Nullable Color current, String title, Consumer<Integer> onChange)
+	{
+		final JButton button = current != null ? small("Its own") : small(USUAL);
+		if (current != null)
+		{
+			button.setIcon(new SwatchIcon(current));
+		}
+		button.addActionListener(e ->
+		{
+			final JPopupMenu menu = new JPopupMenu();
+			final JMenuItem choose = new JMenuItem("Choose a colour...");
+			choose.addActionListener(a ->
+			{
+				final RuneliteColorPicker picker = colorPickerManager.create(
+					SwingUtilities.windowForComponent(this), current != null ? current : Color.WHITE, title, true);
+				picker.setLocationRelativeTo(this);
+				picker.setOnClose(chosen ->
+				{
+					onChange.accept(chosen.getRGB() & 0xFFFFFF);
+					rebuildList();
+				});
+				picker.setVisible(true);
+			});
+			menu.add(choose);
+			final JMenuItem usual = new JMenuItem("Use the usual colour");
+			usual.setEnabled(current != null);
+			usual.addActionListener(a ->
+			{
+				onChange.accept(null);
+				rebuildList();
+			});
+			menu.add(usual);
+			menu.show(button, 0, button.getHeight());
+		});
+		return button;
 	}
 
 	private void setBarColor(CatalogEntry entry, Color color)

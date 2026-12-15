@@ -23,6 +23,8 @@ public class EffectGroup
 	private volatile GroupAnchor anchor = GroupAnchor.TOP_LEFT;
 	/** Icons per row in the icon grid style. */
 	private volatile int columns = DEFAULT_COLUMNS;
+	/** What this group sets for itself instead of following the plugin's settings. */
+	private volatile GroupLook look = GroupLook.NONE;
 	/**
 	 * Categories whose effects land here unless they have been moved elsewhere. Built-in groups
 	 * each own one; groups the user creates own none and only hold effects moved into them.
@@ -62,6 +64,11 @@ public class EffectGroup
 	public void setColumns(int columns)
 	{
 		this.columns = Math.max(1, Math.min(MAX_COLUMNS, columns));
+	}
+
+	public void setLook(GroupLook look)
+	{
+		this.look = look != null ? look.cleaned() : GroupLook.NONE;
 	}
 
 	/** Built-in groups cannot be deleted, because something has to catch each category. */

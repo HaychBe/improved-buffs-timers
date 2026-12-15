@@ -3,6 +3,7 @@ package com.improvedbuffstimers.overlay;
 import com.improvedbuffstimers.effect.ActiveEffect;
 import com.improvedbuffstimers.effect.EffectFeed;
 import com.improvedbuffstimers.group.EffectGroup;
+import com.improvedbuffstimers.group.GroupLook;
 import com.improvedbuffstimers.group.GroupManager;
 import com.improvedbuffstimers.group.GroupStyle;
 import java.awt.BasicStroke;
@@ -40,7 +41,12 @@ public class GroupOverlay extends Overlay
 	private final GroupManager manager;
 	private final EffectFeed feed;
 	private final Map<GroupStyle, StyleRenderer> renderers;
-	private final RenderOptions options;
+	/** The plugin's settings, shared by every group. */
+	private final RenderOptions base;
+	/** The settings with this group's own look laid over them; only filled in when it has one. */
+	private final RenderOptions own = new RenderOptions();
+	/** Whichever of the two this group is drawing with. Only touched while drawing. */
+	private RenderOptions options;
 	private final List<ActiveEffect> visible = new ArrayList<>();
 	private final Dimension layoutSize = new Dimension();
 	private final AnchorTracker anchorTracker = new AnchorTracker();
@@ -60,6 +66,7 @@ public class GroupOverlay extends Overlay
 		this.manager = manager;
 		this.feed = feed;
 		this.renderers = renderers;
+		this.base = options;
 		this.options = options;
 		final Point corner = manager.loadCorner(group);
 		anchorTracker.restore(group.getAnchor(), corner);
@@ -99,6 +106,8 @@ public class GroupOverlay extends Overlay
 			return null;
 		}
 
+		final GroupLook look = group.getLook();
+		options = look.isEmpty() ? base : own.copyFrom(base, look);
 		graphics.setFont(options.fontFor(graphics.getFont()));
 
 		final long now = System.currentTimeMillis();
