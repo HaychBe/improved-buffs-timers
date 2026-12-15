@@ -3,6 +3,7 @@ package com.improvedbuffstimers.ui;
 import com.improvedbuffstimers.effect.CatalogEntry;
 import com.improvedbuffstimers.group.EffectGroup;
 import com.improvedbuffstimers.group.GroupManager;
+import com.improvedbuffstimers.group.GroupSort;
 import com.improvedbuffstimers.group.GroupStyle;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -17,12 +18,15 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComponent;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerNumberModel;
 import javax.swing.JToggleButton;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
@@ -127,9 +131,33 @@ public class ConfigPanel extends PluginPanel
 		final JComboBox<GroupStyle> style = new JComboBox<>(GroupStyle.values());
 		style.setSelectedItem(group.getStyle());
 		style.setFocusable(false);
-		style.addActionListener(e -> groups.setStyle(group, (GroupStyle) style.getSelectedItem()));
+		style.addActionListener(e ->
+		{
+			groups.setStyle(group, (GroupStyle) style.getSelectedItem());
+			// Some options only apply to one style
+			rebuild();
+		});
 		card.add(left(style));
 		card.add(Box.createVerticalStrut(4));
+
+		if (group.getStyle() != GroupStyle.HIDDEN)
+		{
+			final JComboBox<GroupSort> sort = new JComboBox<>(GroupSort.values());
+			sort.setSelectedItem(group.getSort());
+			sort.setFocusable(false);
+			sort.setToolTipText("The order effects are listed in");
+			sort.addActionListener(e -> groups.setSort(group, (GroupSort) sort.getSelectedItem()));
+			card.add(left(sort));
+			card.add(Box.createVerticalStrut(4));
+		}
+
+		if (group.getStyle() == GroupStyle.ICON_GRID)
+		{
+			final JSpinner columns = new JSpinner(new SpinnerNumberModel(group.getColumns(), 1, EffectGroup.MAX_COLUMNS, 1));
+			columns.addChangeListener(e -> groups.setColumns(group, (Integer) columns.getValue()));
+			card.add(left(labelled("Icons per row", columns)));
+			card.add(Box.createVerticalStrut(4));
+		}
 
 		final JPanel buttons = new JPanel(new GridLayout(1, 0, 4, 0));
 		buttons.setOpaque(false);
@@ -188,6 +216,18 @@ public class ConfigPanel extends PluginPanel
 			}
 		}
 		return card;
+	}
+
+	private static JPanel labelled(String text, JComponent control)
+	{
+		final JPanel row = new JPanel(new BorderLayout(6, 0));
+		row.setOpaque(false);
+		final JLabel label = new JLabel(text);
+		label.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		label.setFont(FontManager.getRunescapeSmallFont());
+		row.add(label, BorderLayout.CENTER);
+		row.add(control, BorderLayout.EAST);
+		return row;
 	}
 
 	private JPanel effectRow(CatalogEntry entry, EffectGroup current)

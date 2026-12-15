@@ -12,10 +12,16 @@ import lombok.Getter;
 @Getter
 public class EffectGroup
 {
+	public static final int DEFAULT_COLUMNS = 6;
+	public static final int MAX_COLUMNS = 12;
+
 	/** Stable id. The overlay's saved position is keyed on it, so it never changes. */
 	private final String id;
 	private volatile String name;
 	private volatile GroupStyle style;
+	private volatile GroupSort sort = GroupSort.DEFAULT;
+	/** Icons per row in the icon grid style. */
+	private volatile int columns = DEFAULT_COLUMNS;
 	/**
 	 * Categories whose effects land here unless they have been moved elsewhere. Built-in groups
 	 * each own one; groups the user creates own none and only hold effects moved into them.
@@ -40,6 +46,16 @@ public class EffectGroup
 	public void setStyle(GroupStyle style)
 	{
 		this.style = style;
+	}
+
+	public void setSort(GroupSort sort)
+	{
+		this.sort = sort;
+	}
+
+	public void setColumns(int columns)
+	{
+		this.columns = Math.max(1, Math.min(MAX_COLUMNS, columns));
 	}
 
 	/** Built-in groups cannot be deleted, because something has to catch each category. */

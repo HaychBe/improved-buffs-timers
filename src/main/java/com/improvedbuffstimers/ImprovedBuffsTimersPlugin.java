@@ -308,6 +308,11 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		options.showIcons = config.showIcons();
 		options.nameColor = config.nameColor();
 		options.warningMillis = config.warningSeconds() * 1000L;
+		options.timeColor = config.timeColor();
+		options.warningColor = config.warningColor();
+		options.flashWarning = config.flashWarning();
+		options.iconSize = config.iconSize();
+		options.barWidth = config.barWidth();
 		final Color background = runeLiteConfig.overlayBackgroundColor();
 		options.backgroundColor = background != null ? background : ComponentConstants.STANDARD_BACKGROUND_COLOR;
 		boosts.configure(config.boostsShown(), config.showNextBoostChange());

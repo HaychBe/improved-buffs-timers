@@ -28,7 +28,7 @@ public class CompactRenderer implements StyleRenderer
 	}
 
 	@Override
-	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, long now)
+	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, int columns, long now)
 	{
 		final int count = effects.size();
 		if (count == 0)

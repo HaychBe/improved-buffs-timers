@@ -15,7 +15,6 @@ import java.util.List;
  */
 public class BarRenderer implements StyleRenderer
 {
-	private static final int BAR_WIDTH = 150;
 	private static final int MIN_ROW = 18;
 	private static final int ROW_GAP = 2;
 	private static final int ICON_GAP = 2;
@@ -35,8 +34,9 @@ public class BarRenderer implements StyleRenderer
 	}
 
 	@Override
-	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, long now)
+	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, int columns, long now)
 	{
+		final int barWidth = options.barWidth;
 		final int count = effects.size();
 		if (count == 0)
 		{
@@ -71,8 +71,8 @@ public class BarRenderer implements StyleRenderer
 				}
 			}
 
-			box(g, barX, y, BAR_WIDTH, rowHeight);
-			final int fill = (int) Math.round((BAR_WIDTH - 2) * e.fractionLeft(now));
+			box(g, barX, y, barWidth, rowHeight);
+			final int fill = (int) Math.round((barWidth - 2) * e.fractionLeft(now));
 			if (fill > 0)
 			{
 				g.setColor(fillColor(e));
@@ -82,12 +82,12 @@ public class BarRenderer implements StyleRenderer
 			final int baseline = y + baselineOffset;
 			Draw.text(g, e.getName(), barX + TEXT_INSET, baseline, Color.WHITE);
 
-			Draw.fullValue(g, fm, e, options, now, barX + BAR_WIDTH - TEXT_INSET - Draw.fullValueWidth(fm, e, now), baseline);
+			Draw.fullValue(g, fm, e, options, now, barX + barWidth - TEXT_INSET - Draw.fullValueWidth(fm, e, now), baseline);
 
 			y += rowHeight + ROW_GAP;
 		}
 
-		size.setSize(barX + BAR_WIDTH, y - ROW_GAP);
+		size.setSize(barX + barWidth, y - ROW_GAP);
 		return size;
 	}
 

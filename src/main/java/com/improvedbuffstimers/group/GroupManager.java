@@ -292,6 +292,18 @@ public class GroupManager
 		changed();
 	}
 
+	public void setSort(EffectGroup group, GroupSort sort)
+	{
+		group.setSort(sort);
+		changed();
+	}
+
+	public void setColumns(EffectGroup group, int columns)
+	{
+		group.setColumns(columns);
+		changed();
+	}
+
 	public void move(CatalogEntry entry, EffectGroup target)
 	{
 		model.move(entry.getId(), entry.getCategory(), target.getId());

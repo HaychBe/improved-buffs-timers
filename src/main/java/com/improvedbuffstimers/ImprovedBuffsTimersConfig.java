@@ -84,6 +84,65 @@ public interface ImprovedBuffsTimersConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "timeColor",
+		name = "Time colour",
+		description = "Colour of the time left on a timer",
+		position = 7
+	)
+	default Color timeColor()
+	{
+		return Color.WHITE;
+	}
+
+	@ConfigItem(
+		keyName = "warningColor",
+		name = "Warning colour",
+		description = "Colour a timer turns when it is about to run out",
+		position = 8
+	)
+	default Color warningColor()
+	{
+		return new Color(255, 80, 60);
+	}
+
+	@ConfigItem(
+		keyName = "flashWarning",
+		name = "Flash when about to run out",
+		description = "Make a timer flash, as well as change colour, when it is about to run out",
+		position = 9
+	)
+	default boolean flashWarning()
+	{
+		return false;
+	}
+
+	@Range(min = 24, max = 64)
+	@Units(Units.PIXELS)
+	@ConfigItem(
+		keyName = "iconSize",
+		name = "Icon grid size",
+		description = "Size of each icon in groups that use the icon grid style",
+		position = 10
+	)
+	default int iconSize()
+	{
+		return 36;
+	}
+
+	@Range(min = 100, max = 300)
+	@Units(Units.PIXELS)
+	@ConfigItem(
+		keyName = "barWidth",
+		name = "Bar width",
+		description = "Width of the bars in groups that use the bars style",
+		position = 11
+	)
+	default int barWidth()
+	{
+		return 150;
+	}
+
+	@ConfigItem(
 		keyName = "tzhaarStartTime",
 		name = "",
 		description = "",

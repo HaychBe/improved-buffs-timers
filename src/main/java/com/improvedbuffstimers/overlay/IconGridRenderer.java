@@ -16,11 +16,8 @@ import java.util.List;
  */
 public class IconGridRenderer implements StyleRenderer
 {
-	private static final int BOX = 36;
-	private static final int ICON = BOX - 4;
-	private static final int CELL_WIDTH = 40;
+	private static final int CELL_GAP = 4;
 	private static final int ROW_GAP = 3;
-	private static final int MAX_COLUMNS = 6;
 	private static final Color SWEEP = new Color(0, 0, 0, 150);
 
 	private final IconCache icons;
@@ -32,7 +29,7 @@ public class IconGridRenderer implements StyleRenderer
 	}
 
 	@Override
-	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, long now)
+	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, int columns, long now)
 	{
 		final int count = effects.size();
 		if (count == 0)
@@ -40,27 +37,31 @@ public class IconGridRenderer implements StyleRenderer
 			return null;
 		}
 
+		final int box = options.iconSize;
+		final int iconSize = box - 4;
+		final int cellWidth = box + CELL_GAP;
+		final int perRow = Math.max(1, columns);
 		final FontMetrics fm = g.getFontMetrics();
-		final int cellHeight = BOX + fm.getHeight();
-		final int boxInset = (CELL_WIDTH - BOX) / 2;
+		final int cellHeight = box + fm.getHeight();
+		final int boxInset = CELL_GAP / 2;
 
 		for (int i = 0; i < count; i++)
 		{
 			final ActiveEffect e = effects.get(i);
-			final int x = (i % MAX_COLUMNS) * CELL_WIDTH + boxInset;
-			final int y = (i / MAX_COLUMNS) * (cellHeight + ROW_GAP);
+			final int x = (i % perRow) * cellWidth + boxInset;
+			final int y = (i / perRow) * (cellHeight + ROW_GAP);
 			final boolean expiring = Draw.isExpiring(e, options, now);
 
 			g.setColor(Draw.BOX_FILL);
-			g.fillRect(x, y, BOX, BOX);
+			g.fillRect(x, y, box, box);
 
 			if (e.getIcon() == null)
 			{
-				Draw.clock(g, x + 2, y + 2, ICON);
+				Draw.clock(g, x + 2, y + 2, iconSize);
 			}
 			else
 			{
-				final BufferedImage icon = icons.get(e.getIcon(), ICON);
+				final BufferedImage icon = icons.get(e.getIcon(), iconSize);
 				if (icon != null)
 				{
 					g.drawImage(icon, x + 2, y + 2, null);
@@ -74,27 +75,27 @@ public class IconGridRenderer implements StyleRenderer
 				{
 					// A pie slice larger than the box, cut off at the box edges
 					final Shape clip = g.getClip();
-					g.clipRect(x + 1, y + 1, BOX - 2, BOX - 2);
+					g.clipRect(x + 1, y + 1, box - 2, box - 2);
 					g.setColor(SWEEP);
-					g.fillArc(x - BOX / 2, y - BOX / 2, BOX * 2, BOX * 2, 90, -elapsedDegrees);
+					g.fillArc(x - box / 2, y - box / 2, box * 2, box * 2, 90, -elapsedDegrees);
 					g.setClip(clip);
 				}
 			}
 
 			g.setColor(expiring ? options.warningColor : Draw.BOX_BORDER);
-			g.drawRect(x, y, BOX - 1, BOX - 1);
+			g.drawRect(x, y, box - 1, box - 1);
 
 			final String value = Draw.value(e, now);
 			if (!value.isEmpty())
 			{
-				final int textX = x + (BOX - fm.stringWidth(value)) / 2;
-				Draw.text(g, value, textX, y + BOX + fm.getAscent(), Draw.valueColor(e, options, now));
+				final int textX = x + (box - fm.stringWidth(value)) / 2;
+				Draw.text(g, value, textX, y + box + fm.getAscent(), Draw.valueColor(e, options, now));
 			}
 		}
 
-		final int columns = Math.min(count, MAX_COLUMNS);
-		final int rows = (count + MAX_COLUMNS - 1) / MAX_COLUMNS;
-		size.setSize(columns * CELL_WIDTH, rows * cellHeight + (rows - 1) * ROW_GAP);
+		final int used = Math.min(count, perRow);
+		final int rows = (count + perRow - 1) / perRow;
+		size.setSize(used * cellWidth, rows * cellHeight + (rows - 1) * ROW_GAP);
 		return size;
 	}
 }

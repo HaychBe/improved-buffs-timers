@@ -78,13 +78,19 @@ public class GroupOverlay extends Overlay
 
 		if (!manager.isLayoutMode())
 		{
-			return visible.isEmpty() ? null : renderer.render(graphics, visible, options, now);
+			if (visible.isEmpty())
+			{
+				return null;
+			}
+			group.getSort().sort(visible);
+			return renderer.render(graphics, visible, options, group.getColumns(), now);
 		}
 
 		if (visible.isEmpty())
 		{
 			visible.addAll(manager.samplesFor(group));
 		}
+		group.getSort().sort(visible);
 		return renderLayout(graphics, renderer, now);
 	}
 
@@ -100,7 +106,7 @@ public class GroupOverlay extends Overlay
 		if (!visible.isEmpty())
 		{
 			g.translate(0, labelHeight);
-			final Dimension drawn = renderer.render(g, visible, options, now);
+			final Dimension drawn = renderer.render(g, visible, options, group.getColumns(), now);
 			g.translate(0, -labelHeight);
 			if (drawn != null)
 			{

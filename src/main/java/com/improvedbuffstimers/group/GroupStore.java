@@ -26,6 +26,8 @@ public final class GroupStore
 		String id;
 		String name;
 		GroupStyle style;
+		GroupSort sort;
+		Integer columns;
 		List<EffectCategory> categories;
 		List<String> effects;
 	}
@@ -43,6 +45,8 @@ public final class GroupStore
 			saved.id = group.getId();
 			saved.name = group.getName();
 			saved.style = group.getStyle();
+			saved.sort = group.getSort();
+			saved.columns = group.getColumns();
 			saved.categories = new ArrayList<>(group.getCategories());
 			saved.effects = new ArrayList<>();
 			for (Map.Entry<String, String> e : model.getMoved().entrySet())
@@ -104,10 +108,19 @@ public final class GroupStore
 					}
 				}
 
-				groups.add(new EffectGroup(s.id,
+				final EffectGroup group = new EffectGroup(s.id,
 					s.name == null || s.name.trim().isEmpty() ? "Group" : s.name,
 					s.style != null ? s.style : GroupStyle.TEXT_LIST,
-					categories));
+					categories);
+				if (s.sort != null)
+				{
+					group.setSort(s.sort);
+				}
+				if (s.columns != null)
+				{
+					group.setColumns(s.columns);
+				}
+				groups.add(group);
 
 				if (s.effects != null)
 				{

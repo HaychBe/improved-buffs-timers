@@ -59,6 +59,8 @@ final class Draw
 		return timeColor(e, options, now);
 	}
 
+	private static final long FLASH_MILLIS = 400;
+
 	static boolean isExpiring(ActiveEffect e, RenderOptions options, long now)
 	{
 		return e.isTimed() && e.remainingMillis(now) < options.warningMillis;
@@ -66,7 +68,12 @@ final class Draw
 
 	private static Color timeColor(ActiveEffect e, RenderOptions options, long now)
 	{
-		return isExpiring(e, options, now) ? options.warningColor : options.timeColor;
+		if (!isExpiring(e, options, now))
+		{
+			return options.timeColor;
+		}
+		// Flashing alternates between the two colours a little over twice a second
+		return options.flashWarning && (now / FLASH_MILLIS) % 2 == 1 ? options.timeColor : options.warningColor;
 	}
 
 	/**
