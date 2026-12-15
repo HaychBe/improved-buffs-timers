@@ -57,6 +57,10 @@ Ideas that are not built yet:
 
 - **Place-specific groups**: a group that only shows in places you choose, such as a "Vorkath" group with Vengeance and antifire that appears when you enter the fight. Places would come from a built-in list of common bosses and activities, or be added by standing there and clicking a button, which remembers that whole area of the map rather than one tile. The group disappears when you leave or teleport away, and your everyday groups can be hidden while it is showing.
 
+## Versions
+
+This is version 1.0.0. See the [changelog](CHANGELOG.md) for what each version changed.
+
 ## Licence
 
 BSD 2-Clause. Timer detection is adapted from RuneLite's Timers & Buffs and Boosts Information plugins; their copyright notices are kept in the files concerned.

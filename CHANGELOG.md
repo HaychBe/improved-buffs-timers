@@ -1,0 +1,19 @@
+# Changelog
+
+Each version of Improved Buffs & Timers and what changed in it. The version number is also on the plugin's entry in the Plugin Hub.
+
+## 1.0.0
+
+The first release.
+
+- Timers, buffs, cooldowns and stat boosts in movable overlays, in place of RuneLite's infoboxes.
+- Four styles: text list, bars, icon grid and compact.
+- Groups: four to start with, plus any you make. Each has its own style, order, growth direction and position.
+- A side panel to arrange everything, with a layout mode that shows stand-ins and lets you test an expiry.
+- Alerts when an effect is about to run out: a notification, a sound of your choice, or a flashing line.
+- Potion timers shown on the stat boosts they belong to.
+- Expired timers can stay on show for a few seconds.
+- A bar colour per effect, and a font, colours and sizes per group.
+- An effect can show in more than one group.
+- Share a whole setup or a single group as a line of text, reset any part to its defaults, and undo.
+- Saved setups to switch between.
