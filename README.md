@@ -14,6 +14,7 @@ It tracks everything the built-in Timers & Buffs plugin does, plus the stat boos
 - **Expiry warning**: timers change colour, and optionally flash, when they are about to run out.
 - **Expired timers stay briefly**: optionally keep a timer on show as "Expired" for a few seconds after it runs out, so you notice it has gone.
 - **Bar colours**: give any effect its own bar colour.
+- **Share and reset**: copy your whole setup, or a single group, as a line of text for someone else to paste in. Choose which parts to share or use: groups, positions, alerts and colours. Reset any part to its defaults, with an undo.
 - **Alerts per effect**: have any timer send a RuneLite notification, play a sound of your choice, or flash its line in a colour you pick when it is about to run out.
 - **Growth direction**: each group can grow down, up, left or right, so it stays put against whichever edge of the screen you place it.
 
@@ -39,6 +40,7 @@ Short step-by-step guides:
 - [Set an alert](docs/alerts.md)
 - [Potion timers on stat boosts](docs/potion-timers.md)
 - [Hide what you don't want](docs/hiding-effects.md)
+- [Share, paste and reset a setup](docs/sharing.md)
 
 ## Notes
 
@@ -51,7 +53,6 @@ Short step-by-step guides:
 Ideas that are not built yet:
 
 - **Per-group appearance**: let a group override the font, text size, colours and sizes, which are currently the same for every group.
-- **Share and reset layouts**: copy a whole setup as text for someone else to paste in, and a button to reset to the defaults.
 - **The same effect in several groups**: an effect currently belongs to one group. Allowing copies would let a small group repeat a few timers from your main lists.
 - **Place-specific groups**: a group that only shows in places you choose, such as a "Vorkath" group with Vengeance and antifire that appears when you enter the fight. Places would come from a built-in list of common bosses and activities, or be added by standing there and clicking a button, which remembers that whole area of the map rather than one tile. The group disappears when you leave or teleport away, and your everyday groups can be hidden while it is showing.
 

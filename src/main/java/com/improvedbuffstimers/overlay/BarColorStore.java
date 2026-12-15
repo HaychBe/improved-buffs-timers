@@ -66,6 +66,13 @@ public class BarColorStore
 		{
 			next.remove(effectId);
 		}
+		replaceAll(next);
+	}
+
+	/** Replaces every effect's chosen colour at once. */
+	public void replaceAll(Map<String, Color> values)
+	{
+		final Map<String, Color> next = new HashMap<>(values);
 		colors = Collections.unmodifiableMap(next);
 		if (next.isEmpty())
 		{

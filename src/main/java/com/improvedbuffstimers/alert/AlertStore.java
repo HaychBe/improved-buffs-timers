@@ -81,6 +81,27 @@ public class AlertStore
 		settings = Collections.unmodifiableMap(loaded);
 	}
 
+	/** Every effect's alert settings that differ from the default, by effect id. Never changed in place. */
+	public Map<String, AlertSettings> all()
+	{
+		return settings;
+	}
+
+	/** Replaces every effect's alert settings at once. */
+	public void replaceAll(Map<String, AlertSettings> values)
+	{
+		final Map<String, AlertSettings> next = new HashMap<>();
+		for (Map.Entry<String, AlertSettings> e : values.entrySet())
+		{
+			if (e.getKey() != null && e.getValue() != null && !e.getValue().isDefault())
+			{
+				next.put(e.getKey(), e.getValue());
+			}
+		}
+		settings = Collections.unmodifiableMap(next);
+		configManager.setConfiguration(ImprovedBuffsTimersConfig.GROUP, KEY, gson.toJson(new TreeMap<>(next), SAVED_TYPE));
+	}
+
 	public AlertSettings get(String effectId)
 	{
 		final AlertSettings s = settings.get(effectId);

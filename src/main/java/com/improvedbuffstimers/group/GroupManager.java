@@ -1,5 +1,6 @@
 package com.improvedbuffstimers.group;
 
+import com.google.common.collect.ImmutableSet;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import com.improvedbuffstimers.ImprovedBuffsTimersConfig;
@@ -16,7 +17,11 @@ import com.improvedbuffstimers.overlay.IconGridRenderer;
 import com.improvedbuffstimers.overlay.RenderOptions;
 import com.improvedbuffstimers.overlay.StyleRenderer;
 import com.improvedbuffstimers.overlay.TextListRenderer;
+import com.improvedbuffstimers.share.SharedGroup;
+import com.improvedbuffstimers.share.SharedPosition;
+import java.awt.Dimension;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -25,12 +30,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import java.util.concurrent.ConcurrentHashMap;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
  * Loads and saves the groups, keeps one overlay per group registered with RuneLite, and
@@ -301,11 +308,288 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		final Set<String> next = new HashSet<>(disabled);
 		if (enabled ? next.remove(entry.getId()) : next.add(entry.getId()))
 		{
-			disabled = Collections.unmodifiableSet(next);
-			feed.setDisabled(disabled);
-			samples.clear();
-			configManager.setConfiguration(ImprovedBuffsTimersConfig.GROUP, DISABLED_KEY,
-				gson.toJson(next.stream().sorted().toArray(String[]::new)));
+			replaceDisabled(next);
+		}
+	}
+
+	/** The ids of the effects that are switched off. Never changed in place. */
+	public Set<String> getDisabled()
+	{
+		return disabled;
+	}
+
+	/** Replaces the set of switched-off effects at once. */
+	public void replaceDisabled(Set<String> ids)
+	{
+		final Set<String> next = new HashSet<>(ids);
+		disabled = Collections.unmodifiableSet(next);
+		feed.setDisabled(disabled);
+		samples.clear();
+		configManager.setConfiguration(ImprovedBuffsTimersConfig.GROUP, DISABLED_KEY,
+			gson.toJson(next.stream().sorted().toArray(String[]::new)));
+	}
+
+	// ---- sharing, pasting and resetting ----
+
+	/** RuneLite's own snap positions that a shared layout may put a group in. */
+	private static final Set<String> SNAP_POSITIONS = ImmutableSet.of(
+		"TOP_LEFT", "TOP_CENTER", "TOP_RIGHT", "BOTTOM_LEFT", "BOTTOM_RIGHT", "ABOVE_CHATBOX_RIGHT", "CANVAS_TOP_RIGHT");
+
+	/**
+	 * @param only one group to describe on its own, with a full list of what is in it; or null for all
+	 */
+	public List<SharedGroup> shareGroups(@Nullable EffectGroup only)
+	{
+		final List<SharedGroup> out = new ArrayList<>();
+		for (EffectGroup group : model.getGroups())
+		{
+			if (only != null && only != group)
+			{
+				continue;
+			}
+			final SharedGroup shared = new SharedGroup();
+			shared.id = group.getId();
+			shared.name = group.getName();
+			shared.style = group.getStyle();
+			shared.sort = group.getSort();
+			shared.anchor = group.getAnchor();
+			shared.columns = group.getColumns();
+			shared.categories = new ArrayList<>(group.getCategories());
+			shared.effects = new ArrayList<>();
+			for (Map.Entry<String, String> e : model.getMoved().entrySet())
+			{
+				if (e.getValue().equals(group.getId()))
+				{
+					shared.effects.add(e.getKey());
+				}
+			}
+			shared.effects.sort(null);
+			if (only != null)
+			{
+				shared.members = new ArrayList<>();
+				for (CatalogEntry entry : membersOf(group))
+				{
+					shared.members.add(entry.getId());
+				}
+			}
+			out.add(shared);
+		}
+		return out;
+	}
+
+	/** Where each group sits, by group id, measured against a game window of the given size. */
+	public Map<String, SharedPosition> sharePositions(@Nullable EffectGroup only, Dimension canvas)
+	{
+		final Map<String, SharedPosition> out = new TreeMap<>();
+		for (EffectGroup group : model.getGroups())
+		{
+			final GroupOverlay overlay = overlays.get(group.getId());
+			if (overlay == null || (only != null && only != group))
+			{
+				continue;
+			}
+			final Point location = overlay.getPreferredLocation();
+			if (location == null)
+			{
+				final OverlayPosition snap = overlay.getPreferredPosition();
+				out.put(group.getId(), SharedPosition.snapped(group.getName(), snap != null ? snap.name() : SharedPosition.DEFAULT));
+				continue;
+			}
+			Point corner = location;
+			final GroupAnchor anchor = group.getAnchor();
+			if (anchor != GroupAnchor.TOP_LEFT)
+			{
+				// The corner that stays put is what matters, not the top left
+				corner = loadCorner(group);
+				if (corner == null)
+				{
+					final Rectangle bounds = overlay.getBounds();
+					corner = new Point(location.x + (anchor.isRight() ? bounds.width : 0), location.y + (anchor.isBottom() ? bounds.height : 0));
+				}
+			}
+			out.put(group.getId(), SharedPosition.of(group.getName(), corner, canvas));
+		}
+		return out;
+	}
+
+	/**
+	 * Replaces every group. Anything missing or unusable in the list falls back to the starting
+	 * groups, so an empty list resets them.
+	 */
+	public void replaceGroups(List<SharedGroup> shared)
+	{
+		for (EffectGroup group : model.getGroups())
+		{
+			final GroupOverlay overlay = overlays.get(group.getId());
+			if (overlay == null)
+			{
+				continue;
+			}
+			if (!group.isBuiltIn())
+			{
+				// A new group that happens to reuse this one's id must not turn up in its old place
+				overlayManager.resetOverlay(overlay);
+				saveCorner(group, null);
+			}
+			overlayManager.remove(overlay);
+		}
+		overlays.clear();
+
+		model = GroupStore.fromJson(gson, gson.toJson(shared), category -> null);
+		for (EffectGroup group : model.getGroups())
+		{
+			addOverlay(group);
+		}
+		changed();
+	}
+
+	/**
+	 * Adds one shared group alongside the existing ones. A starting group updates the user's
+	 * matching starting group, and a group with the name of one the user already made updates
+	 * that one, so pasting the same group twice does not pile up copies.
+	 */
+	public EffectGroup importGroup(SharedGroup shared)
+	{
+		EffectGroup target = null;
+		final boolean builtIn = shared.categories != null && !shared.categories.isEmpty();
+		for (EffectGroup group : model.getGroups())
+		{
+			if (builtIn ? group.getCategories().contains(shared.categories.get(0))
+				: !group.isBuiltIn() && group.getName().equalsIgnoreCase(shared.name))
+			{
+				target = group;
+				break;
+			}
+		}
+		final GroupStyle style = shared.style != null ? shared.style : GroupStyle.TEXT_LIST;
+		if (target == null)
+		{
+			target = model.create(shared.name, style);
+			addOverlay(target);
+		}
+		target.setName(shared.name);
+		target.setStyle(style);
+		if (shared.sort != null)
+		{
+			target.setSort(shared.sort);
+		}
+		if (shared.anchor != null)
+		{
+			target.setAnchor(shared.anchor);
+		}
+		if (shared.columns != null)
+		{
+			target.setColumns(shared.columns);
+		}
+
+		final List<String> members = shared.members != null ? shared.members : shared.effects;
+		if (members != null)
+		{
+			final Set<String> wanted = new HashSet<>(members);
+			for (CatalogEntry entry : EffectCatalog.all())
+			{
+				if (wanted.contains(entry.getId()))
+				{
+					model.move(entry.getId(), entry.getCategory(), target.getId());
+				}
+			}
+		}
+		changed();
+		return target;
+	}
+
+	/**
+	 * Moves groups to shared positions.
+	 *
+	 * @param canvas the size of the game window now
+	 * @param added  groups just added from the same shared text, by the id they had there
+	 * @return how many groups were moved
+	 */
+	public int applyPositions(Map<String, SharedPosition> positions, Dimension canvas, Map<String, EffectGroup> added)
+	{
+		int moved = 0;
+		for (Map.Entry<String, SharedPosition> e : positions.entrySet())
+		{
+			final SharedPosition position = e.getValue();
+			EffectGroup group = added.get(e.getKey());
+			if (group == null)
+			{
+				group = match(e.getKey(), position.name);
+			}
+			final GroupOverlay overlay = group != null ? overlays.get(group.getId()) : null;
+			if (overlay != null)
+			{
+				place(group, overlay, position, canvas);
+				moved++;
+			}
+		}
+		return moved;
+	}
+
+	/** The user's group that a shared position is meant for: the same id where that is the same group, else the same name. */
+	@Nullable
+	private EffectGroup match(String id, @Nullable String name)
+	{
+		final EffectGroup byId = model.find(id);
+		if (byId != null && (byId.isBuiltIn() || name == null || byId.getName().equalsIgnoreCase(name)))
+		{
+			return byId;
+		}
+		if (name != null)
+		{
+			for (EffectGroup group : model.getGroups())
+			{
+				if (group.getName().equalsIgnoreCase(name))
+				{
+					return group;
+				}
+			}
+		}
+		return null;
+	}
+
+	private void place(EffectGroup group, GroupOverlay overlay, SharedPosition position, Dimension canvas)
+	{
+		if (position.snap != null)
+		{
+			saveCorner(group, null);
+			if (SNAP_POSITIONS.contains(position.snap))
+			{
+				overlay.setPreferredLocation(null);
+				overlay.setPreferredPosition(OverlayPosition.valueOf(position.snap));
+				overlayManager.saveOverlay(overlay);
+			}
+			else
+			{
+				overlayManager.resetOverlay(overlay);
+			}
+			overlay.placed(null);
+			return;
+		}
+
+		final Point corner = position.resolve(canvas);
+		final boolean anchored = group.getAnchor() != GroupAnchor.TOP_LEFT;
+		saveCorner(group, anchored ? corner : null);
+		overlay.setPreferredPosition(null);
+		// For a group that grows up or left this is only a starting point: the overlay moves its
+		// top left to suit its size the next time it is drawn
+		overlay.setPreferredLocation(corner);
+		overlayManager.saveOverlay(overlay);
+		overlay.placed(anchored ? corner : null);
+	}
+
+	/** Puts every group back where RuneLite places a new overlay. */
+	public void resetPositions()
+	{
+		for (EffectGroup group : model.getGroups())
+		{
+			final GroupOverlay overlay = overlays.get(group.getId());
+			if (overlay != null)
+			{
+				saveCorner(group, null);
+				overlayManager.resetOverlay(overlay);
+				overlay.placed(null);
+			}
 		}
 	}
 

@@ -18,6 +18,7 @@ import com.improvedbuffstimers.effect.TzhaarTimer;
 import com.improvedbuffstimers.effect.VarTimers;
 import com.improvedbuffstimers.group.GroupManager;
 import com.improvedbuffstimers.overlay.RenderOptions;
+import com.improvedbuffstimers.share.ShareManager;
 import com.improvedbuffstimers.ui.ConfigPanel;
 import com.improvedbuffstimers.ui.Icons;
 import java.awt.Color;
@@ -125,6 +126,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	private EffectFeed feed;
 	private AlertStore alerts;
 	private BarColorStore barColors;
+	private ShareManager share;
 	private final ExpiryWatcher expiryWatcher = new ExpiryWatcher();
 	/** Watches layout mode's stand-ins during a test countdown, so alerts can be tried. */
 	private final ExpiryWatcher sampleWatcher = new ExpiryWatcher();
@@ -153,7 +155,9 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		applyConfig();
 		groups.start();
 
-		panel = new ConfigPanel(groups, alerts, this::applyAlerts, this::previewSound, barColors, this::applyBarColors, colorPickerManager, iconCache, this::isCoreTimersEnabled, this::openSettings);
+		share = new ShareManager(groups, alerts, barColors, configManager, gson, client::getRealDimensions,
+			this::applyAlerts, this::applyBarColors);
+		panel = new ConfigPanel(groups, share, alerts, this::applyAlerts, this::previewSound, barColors, this::applyBarColors, colorPickerManager, iconCache, this::isCoreTimersEnabled, this::openSettings);
 		navButton = NavigationButton.builder()
 			.tooltip("Improved Buffs & Timers")
 			.icon(Icons.panelIcon())

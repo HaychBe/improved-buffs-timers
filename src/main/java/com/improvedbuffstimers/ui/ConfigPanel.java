@@ -15,6 +15,11 @@ import com.improvedbuffstimers.group.GroupStyle;
 import com.improvedbuffstimers.group.Samples;
 import com.improvedbuffstimers.overlay.BarColorStore;
 import com.improvedbuffstimers.overlay.BarRenderer;
+import com.improvedbuffstimers.share.ShareCodec;
+import com.improvedbuffstimers.share.ShareException;
+import com.improvedbuffstimers.share.ShareManager;
+import com.improvedbuffstimers.share.SharePart;
+import com.improvedbuffstimers.share.SharePayload;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -23,15 +28,24 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.HeadlessException;
 import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.datatransfer.StringSelection;
+import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -52,7 +66,9 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
+import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.JTextArea;
 import javax.swing.JToggleButton;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
@@ -88,6 +104,7 @@ public class ConfigPanel extends PluginPanel
 	private final Runnable alertsChanged;
 	private final Consumer<AlertSound> previewSound;
 	private final BarColorStore barColors;
+	private final ShareManager share;
 	private final Runnable barColorsChanged;
 	private final ColorPickerManager colorPickerManager;
 	private final IconCache icons;
@@ -108,7 +125,7 @@ public class ConfigPanel extends PluginPanel
 	 * @param previewSound  plays a sound once, when one is chosen
 	 * @param barColorsChanged run after an effect's bar colour changes, so the overlays pick it up
 	 */
-	public ConfigPanel(GroupManager groups, AlertStore alerts, Runnable alertsChanged, Consumer<AlertSound> previewSound,
+	public ConfigPanel(GroupManager groups, ShareManager share, AlertStore alerts, Runnable alertsChanged, Consumer<AlertSound> previewSound,
 		BarColorStore barColors, Runnable barColorsChanged,
 		ColorPickerManager colorPickerManager,
 		IconCache icons, BooleanSupplier coreTimersEnabled, Runnable openSettings)
@@ -118,6 +135,7 @@ public class ConfigPanel extends PluginPanel
 		this.alertsChanged = alertsChanged;
 		this.previewSound = previewSound;
 		this.barColors = barColors;
+		this.share = share;
 		this.barColorsChanged = barColorsChanged;
 		this.colorPickerManager = colorPickerManager;
 		this.icons = icons;
@@ -229,7 +247,14 @@ public class ConfigPanel extends PluginPanel
 				rebuildList();
 			}
 		});
-		groupsHeader.add(create, BorderLayout.EAST);
+		final JButton shareButton = small("Share");
+		shareButton.setToolTipText("Copy your setup for someone else, paste one in, or reset to the defaults");
+		shareButton.addActionListener(e -> shareMenu().show(shareButton, 0, shareButton.getHeight()));
+		final JPanel headerButtons = new JPanel(new GridLayout(1, 2, 4, 0));
+		headerButtons.setOpaque(false);
+		headerButtons.add(shareButton);
+		headerButtons.add(create);
+		groupsHeader.add(headerButtons, BorderLayout.EAST);
 		root.add(left(spaced(groupsHeader, 6)));
 
 		list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
@@ -442,6 +467,11 @@ public class ConfigPanel extends PluginPanel
 		});
 		menu.add(rename);
 
+		final JMenuItem copy = new JMenuItem("Copy this group...");
+		copy.setToolTipText("Copy just this group as text, for someone else to paste in");
+		copy.addActionListener(e -> copySetup(group));
+		menu.add(copy);
+
 		final JMenuItem delete = new JMenuItem("Delete group");
 		if (group.isBuiltIn())
 		{
@@ -460,6 +490,228 @@ public class ConfigPanel extends PluginPanel
 		}
 		menu.add(delete);
 		return menu;
+	}
+
+	// ---- sharing, pasting and resetting ----
+
+	private JPopupMenu shareMenu()
+	{
+		final JPopupMenu menu = new JPopupMenu();
+		final JMenuItem copy = new JMenuItem("Copy my setup...");
+		copy.setToolTipText("Copy your groups, layout and settings as text, for someone else to paste in");
+		copy.addActionListener(e -> copySetup(null));
+		menu.add(copy);
+
+		final JMenuItem paste = new JMenuItem("Paste a setup...");
+		paste.setToolTipText("Use a setup or a single group that someone shared with you");
+		paste.addActionListener(e -> pasteSetup());
+		menu.add(paste);
+
+		menu.addSeparator();
+		final JMenuItem reset = new JMenuItem("Reset to defaults...");
+		reset.addActionListener(e -> resetSetup());
+		menu.add(reset);
+
+		final JMenuItem undo = new JMenuItem("Undo last paste or reset");
+		undo.setEnabled(share.canUndo());
+		undo.setToolTipText("Puts everything back as it was. Available until you close RuneLite.");
+		undo.addActionListener(e ->
+		{
+			share.undo();
+			rebuild();
+		});
+		menu.add(undo);
+		return menu;
+	}
+
+	/**
+	 * A column of tick boxes, one per part, under a line of explanation.
+	 *
+	 * @param offered the parts to list
+	 * @param ticked  the parts ticked to begin with
+	 */
+	private static JPanel partChooser(String explanation, Set<SharePart> offered, Set<SharePart> ticked, Map<SharePart, JCheckBox> boxes)
+	{
+		final JPanel panel = new JPanel();
+		panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+		final JLabel label = new JLabel(wrap(explanation, 300));
+		label.setAlignmentX(Component.LEFT_ALIGNMENT);
+		panel.add(label);
+		panel.add(Box.createVerticalStrut(8));
+		for (SharePart part : offered)
+		{
+			final JCheckBox box = new JCheckBox(part.toString(), ticked.contains(part));
+			box.setAlignmentX(Component.LEFT_ALIGNMENT);
+			boxes.put(part, box);
+			panel.add(box);
+		}
+		return panel;
+	}
+
+	private static Set<SharePart> chosen(Map<SharePart, JCheckBox> boxes)
+	{
+		final Set<SharePart> parts = EnumSet.noneOf(SharePart.class);
+		for (Map.Entry<SharePart, JCheckBox> e : boxes.entrySet())
+		{
+			if (e.getValue().isSelected())
+			{
+				parts.add(e.getKey());
+			}
+		}
+		return parts;
+	}
+
+	/** @param only one group to copy on its own, or null for the whole setup */
+	private void copySetup(@Nullable EffectGroup only)
+	{
+		final Set<SharePart> offered = EnumSet.allOf(SharePart.class);
+		final Set<SharePart> ticked = EnumSet.of(SharePart.GROUPS, SharePart.POSITIONS, SharePart.EFFECT_SETTINGS);
+		if (only != null)
+		{
+			// How things look belongs to the whole plugin, not to one group
+			offered.remove(SharePart.APPEARANCE);
+		}
+		final Map<SharePart, JCheckBox> boxes = new EnumMap<>(SharePart.class);
+		final JPanel chooser = partChooser(only != null
+				? "Choose what to copy for the group <b>" + escape(only.getName()) + "</b>. Whoever pastes it gets this group added to their own."
+				: "Choose what to copy. Whoever pastes it chooses which of these parts to use.",
+			offered, ticked, boxes);
+		if (JOptionPane.showConfirmDialog(this, chooser, only != null ? "Copy this group" : "Copy my setup",
+			JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION)
+		{
+			return;
+		}
+		final Set<SharePart> parts = chosen(boxes);
+		if (parts.isEmpty())
+		{
+			return;
+		}
+
+		final String text = share.export(parts, only);
+		try
+		{
+			Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+		}
+		catch (IllegalStateException | HeadlessException e)
+		{
+			// The clipboard is busy or missing: let the user copy it by hand
+			showText("Copy this text and send it to whoever you are sharing with.", text, false);
+			return;
+		}
+		JOptionPane.showMessageDialog(this, wrap("Copied to the clipboard (" + text.length() + " characters). "
+			+ "Send it to whoever you are sharing with; they use <b>Share</b>, then <b>Paste a setup</b>.", 300),
+			"Improved Buffs & Timers", JOptionPane.INFORMATION_MESSAGE);
+	}
+
+	private void pasteSetup()
+	{
+		String clipboard = "";
+		try
+		{
+			final Object data = Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
+			if (data instanceof String && ShareCodec.looksShared((String) data))
+			{
+				clipboard = (String) data;
+			}
+		}
+		catch (UnsupportedFlavorException | IOException | IllegalStateException | HeadlessException e)
+		{
+			// Nothing usable on the clipboard: the user pastes by hand
+		}
+
+		final String text = showText(clipboard.isEmpty()
+			? "Paste the text someone shared with you."
+			: "This setup was found on your clipboard. Press OK to look at what is in it.", clipboard, true);
+		if (text == null)
+		{
+			return;
+		}
+
+		final SharePayload payload;
+		try
+		{
+			payload = share.read(text);
+		}
+		catch (ShareException e)
+		{
+			JOptionPane.showMessageDialog(this, wrap(e.getMessage(), 300), "Improved Buffs & Timers", JOptionPane.WARNING_MESSAGE);
+			return;
+		}
+
+		final Set<SharePart> offered = ShareManager.partsIn(payload);
+		final Map<SharePart, JCheckBox> boxes = new EnumMap<>(SharePart.class);
+		final String explanation;
+		if (payload.one)
+		{
+			explanation = "This is the group <b>" + escape(payload.groups.get(0).name) + "</b>. It is added to your groups, "
+				+ "or updates your group of the same name, and takes its effects from the groups they are in now.";
+		}
+		else
+		{
+			explanation = "Choose which parts to use. Each ticked part <b>replaces</b> what you have now.";
+		}
+		final JPanel chooser = partChooser(explanation + "<br><br>You can undo this from the Share menu until you close RuneLite.",
+			offered, offered, boxes);
+		if (JOptionPane.showConfirmDialog(this, chooser, "Paste a setup",
+			JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION)
+		{
+			return;
+		}
+		final Set<SharePart> parts = chosen(boxes);
+		if (!parts.isEmpty())
+		{
+			share.apply(payload, parts);
+			rebuild();
+		}
+	}
+
+	private void resetSetup()
+	{
+		final Map<SharePart, JCheckBox> boxes = new EnumMap<>(SharePart.class);
+		final JPanel chooser = partChooser("Choose what to put back to how the plugin starts out. Resetting groups removes "
+			+ "the groups you made.<br><br>You can undo this from the Share menu until you close RuneLite.",
+			EnumSet.allOf(SharePart.class), EnumSet.noneOf(SharePart.class), boxes);
+		if (JOptionPane.showConfirmDialog(this, chooser, "Reset to defaults",
+			JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION)
+		{
+			return;
+		}
+		final Set<SharePart> parts = chosen(boxes);
+		if (!parts.isEmpty())
+		{
+			share.reset(parts);
+			rebuild();
+		}
+	}
+
+	/**
+	 * Shows a box of text to copy from or paste into.
+	 *
+	 * @return the text in the box when OK is pressed (trimmed, never empty), else null
+	 */
+	@Nullable
+	private String showText(String prompt, String text, boolean editable)
+	{
+		final JTextArea area = new JTextArea(text, 6, 36);
+		area.setLineWrap(true);
+		area.setEditable(editable);
+		area.setCaretPosition(0);
+		final JPanel panel = new JPanel(new BorderLayout(0, 6));
+		panel.add(new JLabel(wrap(prompt, 300)), BorderLayout.NORTH);
+		panel.add(new JScrollPane(area), BorderLayout.CENTER);
+		if (JOptionPane.showConfirmDialog(this, panel, "Improved Buffs & Timers",
+			JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION)
+		{
+			return null;
+		}
+		final String entered = area.getText().trim();
+		return entered.isEmpty() ? null : entered;
+	}
+
+	/** Makes a name safe to put inside the HTML of a label. */
+	private static String escape(String name)
+	{
+		return name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
 	}
 
 	private JPanel effectRow(CatalogEntry entry, EffectGroup current)

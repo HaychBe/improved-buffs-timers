@@ -15,6 +15,7 @@ import java.awt.Stroke;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import javax.annotation.Nullable;
 import net.runelite.api.MenuAction;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.ui.overlay.Overlay;
@@ -44,6 +45,9 @@ public class GroupOverlay extends Overlay
 	private final Dimension layoutSize = new Dimension();
 	private final AnchorTracker anchorTracker = new AnchorTracker();
 	private boolean cornerSaved;
+	// Set from the Swing thread when the overlay is put somewhere new from outside; read while drawing
+	private volatile boolean placed;
+	private volatile Point placedCorner;
 
 	public GroupOverlay(Plugin plugin, EffectGroup group, GroupManager manager, EffectFeed feed,
 		Map<GroupStyle, StyleRenderer> renderers, RenderOptions options, Runnable openPanel)
@@ -76,6 +80,14 @@ public class GroupOverlay extends Overlay
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
+		if (placed)
+		{
+			placed = false;
+			final Point corner = placedCorner;
+			anchorTracker.restore(group.getAnchor(), corner);
+			cornerSaved = corner != null;
+		}
+
 		final StyleRenderer renderer = renderers.get(group.getStyle());
 		if (renderer == null)
 		{
@@ -112,6 +124,18 @@ public class GroupOverlay extends Overlay
 		}
 		group.getSort().sort(visible);
 		return anchored(renderLayout(graphics, renderer, now));
+	}
+
+	/**
+	 * Call after moving the overlay from outside (a pasted or reset layout), so that it starts
+	 * again from its new place instead of carrying on from the old one.
+	 *
+	 * @param corner the group's fixed corner when it grows up or to the left, else null
+	 */
+	public void placed(@Nullable Point corner)
+	{
+		placedCorner = corner;
+		placed = true;
 	}
 
 	/**

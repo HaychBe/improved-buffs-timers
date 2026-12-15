@@ -1,0 +1,340 @@
+package com.improvedbuffstimers.share;
+
+import com.google.common.collect.ImmutableList;
+import com.google.gson.Gson;
+import com.improvedbuffstimers.ImprovedBuffsTimersConfig;
+import com.improvedbuffstimers.alert.AlertSettings;
+import com.improvedbuffstimers.alert.AlertStore;
+import com.improvedbuffstimers.effect.CatalogEntry;
+import com.improvedbuffstimers.effect.EffectCatalog;
+import com.improvedbuffstimers.group.EffectGroup;
+import com.improvedbuffstimers.group.GroupManager;
+import com.improvedbuffstimers.overlay.BarColorStore;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Supplier;
+import javax.annotation.Nullable;
+import net.runelite.client.config.ConfigManager;
+
+/**
+ * Copies the user's setup out as text, applies one pasted in, and resets parts of it to their
+ * defaults. Call from the Swing thread, like the rest of the side panel's changes.
+ */
+public class ShareManager
+{
+	/**
+	 * The settings that travel with a shared setup: how things look. Left out on purpose are
+	 * the alert volume, which is personal, and the plugin's internal keys.
+	 */
+	static final List<String> APPEARANCE_KEYS = ImmutableList.of(
+		"showIcons", "nameColor", "timeColor", "warningColor", "warningSeconds", "flashWarning",
+		"boostsShown", "showNextBoostChange", "linkBoostTimers",
+		"iconSize", "barWidth", "barHeight", "compactSize", "font", "textSize",
+		"lingerSeconds", "textListBackground", "gridTimeInside");
+
+	private final GroupManager groups;
+	private final AlertStore alerts;
+	private final BarColorStore barColors;
+	private final ConfigManager configManager;
+	private final Gson gson;
+	private final Supplier<Dimension> canvas;
+	private final Runnable alertsChanged;
+	private final Runnable barColorsChanged;
+	private final Set<String> knownEffects = new HashSet<>();
+
+	/** The setup as it was before the last paste or reset, for undoing it. Not kept between sessions. */
+	private SharePayload undo;
+
+	/**
+	 * @param canvas the size of the game window, which positions are measured against
+	 */
+	public ShareManager(GroupManager groups, AlertStore alerts, BarColorStore barColors, ConfigManager configManager,
+		Gson gson, Supplier<Dimension> canvas, Runnable alertsChanged, Runnable barColorsChanged)
+	{
+		this.groups = groups;
+		this.alerts = alerts;
+		this.barColors = barColors;
+		this.configManager = configManager;
+		this.gson = gson;
+		this.canvas = canvas;
+		this.alertsChanged = alertsChanged;
+		this.barColorsChanged = barColorsChanged;
+		for (CatalogEntry entry : EffectCatalog.all())
+		{
+			knownEffects.add(entry.getId());
+		}
+	}
+
+	/**
+	 * @param only one group to share on its own, or null for the whole setup
+	 * @return text to hand to someone else
+	 */
+	public String export(Set<SharePart> parts, @Nullable EffectGroup only)
+	{
+		return ShareCodec.encode(gson, build(parts, only));
+	}
+
+	/** Reads pasted text. Nothing is changed until {@link #apply}. */
+	public SharePayload read(String text) throws ShareException
+	{
+		final SharePayload payload = ShareCodec.decode(gson, text);
+		ShareCodec.clean(payload, knownEffects::contains, APPEARANCE_KEYS::contains);
+		if (partsIn(payload).isEmpty())
+		{
+			throw new ShareException("That setup has nothing in it.");
+		}
+		return payload;
+	}
+
+	public static Set<SharePart> partsIn(SharePayload p)
+	{
+		final Set<SharePart> parts = EnumSet.noneOf(SharePart.class);
+		if (p.groups != null && !p.groups.isEmpty())
+		{
+			parts.add(SharePart.GROUPS);
+		}
+		if (p.positions != null && !p.positions.isEmpty())
+		{
+			parts.add(SharePart.POSITIONS);
+		}
+		if (p.disabled != null || p.alerts != null || p.barColors != null)
+		{
+			parts.add(SharePart.EFFECT_SETTINGS);
+		}
+		if (p.appearance != null)
+		{
+			parts.add(SharePart.APPEARANCE);
+		}
+		return parts;
+	}
+
+	/** Applies the chosen parts of a setup read with {@link #read}. Can be undone once. */
+	public void apply(SharePayload payload, Set<SharePart> parts)
+	{
+		undo = build(EnumSet.allOf(SharePart.class), null);
+		applyParts(payload, parts);
+	}
+
+	/** Puts the chosen parts back to how the plugin starts out. Can be undone once. */
+	public void reset(Set<SharePart> parts)
+	{
+		undo = build(EnumSet.allOf(SharePart.class), null);
+		final SharePayload defaults = new SharePayload();
+		defaults.groups = new ArrayList<>();
+		defaults.disabled = new ArrayList<>();
+		defaults.alerts = new HashMap<>();
+		defaults.barColors = new HashMap<>();
+		defaults.appearance = new HashMap<>();
+		if (parts.contains(SharePart.GROUPS))
+		{
+			groups.replaceGroups(defaults.groups);
+		}
+		if (parts.contains(SharePart.POSITIONS))
+		{
+			groups.resetPositions();
+		}
+		final Set<SharePart> rest = EnumSet.copyOf(parts);
+		rest.remove(SharePart.GROUPS);
+		rest.remove(SharePart.POSITIONS);
+		applyParts(defaults, rest);
+	}
+
+	public boolean canUndo()
+	{
+		return undo != null;
+	}
+
+	/** Puts everything back to how it was before the last paste or reset. */
+	public void undo()
+	{
+		final SharePayload before = undo;
+		if (before != null)
+		{
+			undo = null;
+			applyParts(before, EnumSet.allOf(SharePart.class));
+		}
+	}
+
+	private SharePayload build(Set<SharePart> parts, @Nullable EffectGroup only)
+	{
+		final SharePayload p = new SharePayload();
+		p.one = only != null;
+
+		Set<String> scope = null;
+		if (only != null)
+		{
+			scope = new HashSet<>();
+			for (CatalogEntry entry : groups.membersOf(only))
+			{
+				scope.add(entry.getId());
+			}
+		}
+
+		if (parts.contains(SharePart.GROUPS))
+		{
+			p.groups = groups.shareGroups(only);
+		}
+		if (parts.contains(SharePart.POSITIONS))
+		{
+			p.positions = groups.sharePositions(only, canvas.get());
+		}
+		if (parts.contains(SharePart.EFFECT_SETTINGS))
+		{
+			if (scope != null)
+			{
+				p.scope = new ArrayList<>(scope);
+				Collections.sort(p.scope);
+			}
+			p.disabled = new ArrayList<>();
+			for (String id : groups.getDisabled())
+			{
+				if (scope == null || scope.contains(id))
+				{
+					p.disabled.add(id);
+				}
+			}
+			Collections.sort(p.disabled);
+			p.alerts = new TreeMap<>();
+			for (Map.Entry<String, AlertSettings> e : alerts.all().entrySet())
+			{
+				if (scope == null || scope.contains(e.getKey()))
+				{
+					p.alerts.put(e.getKey(), e.getValue());
+				}
+			}
+			p.barColors = new TreeMap<>();
+			for (Map.Entry<String, Color> e : barColors.colors().entrySet())
+			{
+				if (scope == null || scope.contains(e.getKey()))
+				{
+					p.barColors.put(e.getKey(), e.getValue().getRGB() & 0xFFFFFF);
+				}
+			}
+		}
+		// How things look belongs to the whole plugin, so it never goes with a single group
+		if (parts.contains(SharePart.APPEARANCE) && only == null)
+		{
+			p.appearance = new TreeMap<>();
+			for (String key : APPEARANCE_KEYS)
+			{
+				final String value = configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, key);
+				if (value != null)
+				{
+					p.appearance.put(key, value);
+				}
+			}
+		}
+		return p;
+	}
+
+	private void applyParts(SharePayload p, Set<SharePart> parts)
+	{
+		// Groups first: positions and effect settings refer to them
+		final Map<String, EffectGroup> added = new HashMap<>();
+		if (parts.contains(SharePart.GROUPS) && p.groups != null)
+		{
+			if (p.one)
+			{
+				for (SharedGroup shared : p.groups)
+				{
+					added.put(shared.id, groups.importGroup(shared));
+				}
+			}
+			else
+			{
+				groups.replaceGroups(p.groups);
+			}
+		}
+
+		if (parts.contains(SharePart.EFFECT_SETTINGS))
+		{
+			final Set<String> scope = p.scope != null ? new HashSet<>(p.scope) : null;
+
+			if (p.disabled != null)
+			{
+				final Set<String> next = kept(groups.getDisabled(), scope);
+				next.addAll(p.disabled);
+				groups.replaceDisabled(next);
+			}
+			if (p.alerts != null)
+			{
+				final Map<String, AlertSettings> next = new HashMap<>();
+				for (Map.Entry<String, AlertSettings> e : alerts.all().entrySet())
+				{
+					if (scope != null && !scope.contains(e.getKey()))
+					{
+						next.put(e.getKey(), e.getValue());
+					}
+				}
+				next.putAll(p.alerts);
+				alerts.replaceAll(next);
+				alertsChanged.run();
+			}
+			if (p.barColors != null)
+			{
+				final Map<String, Color> next = new HashMap<>();
+				for (Map.Entry<String, Color> e : barColors.colors().entrySet())
+				{
+					if (scope != null && !scope.contains(e.getKey()))
+					{
+						next.put(e.getKey(), e.getValue());
+					}
+				}
+				for (Map.Entry<String, Integer> e : p.barColors.entrySet())
+				{
+					next.put(e.getKey(), new Color(e.getValue() & 0xFFFFFF));
+				}
+				barColors.replaceAll(next);
+				barColorsChanged.run();
+			}
+		}
+
+		if (parts.contains(SharePart.APPEARANCE) && p.appearance != null)
+		{
+			for (String key : APPEARANCE_KEYS)
+			{
+				final String value = p.appearance.get(key);
+				if (value != null)
+				{
+					configManager.setConfiguration(ImprovedBuffsTimersConfig.GROUP, key, value);
+				}
+				else
+				{
+					// Left out means the sharer never changed it from the default
+					configManager.unsetConfiguration(ImprovedBuffsTimersConfig.GROUP, key);
+				}
+			}
+		}
+
+		if (parts.contains(SharePart.POSITIONS) && p.positions != null)
+		{
+			groups.applyPositions(p.positions, canvas.get(), added);
+		}
+	}
+
+	/** The ids that a scoped paste leaves alone: everything when there is a scope, minus the scope. */
+	private static Set<String> kept(Set<String> current, @Nullable Set<String> scope)
+	{
+		final Set<String> next = new HashSet<>();
+		if (scope != null)
+		{
+			for (String id : current)
+			{
+				if (!scope.contains(id))
+				{
+					next.add(id);
+				}
+			}
+		}
+		return next;
+	}
+}
