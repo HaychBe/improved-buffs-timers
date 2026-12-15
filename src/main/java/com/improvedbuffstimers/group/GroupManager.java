@@ -91,7 +91,7 @@ public class GroupManager
 	{
 		final String json = configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, GROUPS_KEY);
 		model = GroupStore.fromJson(gson, json, this::legacyStyle);
-		feed.setShown((id, category) -> model.ownerOf(id, category).getStyle() != GroupStyle.HIDDEN);
+		feed.setShown((id, category) -> model.isShown(id, category));
 		disabled = loadDisabled();
 		feed.setDisabled(disabled);
 		for (EffectGroup group : model.getGroups())
@@ -365,12 +365,31 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 				}
 			}
 			shared.effects.sort(null);
+			for (Map.Entry<String, Set<String>> e : model.getAlso().entrySet())
+			{
+				if (e.getValue().contains(group.getId()))
+				{
+					if (shared.also == null)
+					{
+						shared.also = new ArrayList<>();
+					}
+					shared.also.add(e.getKey());
+				}
+			}
+			if (shared.also != null)
+			{
+				shared.also.sort(null);
+			}
 			if (only != null)
 			{
+				// Only what belongs here: the extras travel in the list above and stay extras
 				shared.members = new ArrayList<>();
 				for (CatalogEntry entry : membersOf(group))
 				{
-					shared.members.add(entry.getId());
+					if (!isCopy(group, entry))
+					{
+						shared.members.add(entry.getId());
+					}
 				}
 			}
 			out.add(shared);
@@ -529,6 +548,17 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 				if (wanted.contains(entry.getId()))
 				{
 					model.move(entry.getId(), entry.getCategory(), target.getId());
+				}
+			}
+		}
+		if (shared.also != null)
+		{
+			final Set<String> extras = new HashSet<>(shared.also);
+			for (CatalogEntry entry : EffectCatalog.all())
+			{
+				if (extras.contains(entry.getId()))
+				{
+					model.setAlso(entry.getId(), entry.getCategory(), target.getId(), true);
 				}
 			}
 		}
@@ -739,6 +769,19 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 	public void move(CatalogEntry entry, EffectGroup target)
 	{
 		model.move(entry.getId(), entry.getCategory(), target.getId());
+		changed();
+	}
+
+	/** True when the group shows the effect as an extra, on top of the group it belongs to. */
+	public boolean isCopy(EffectGroup group, CatalogEntry entry)
+	{
+		return model.isCopy(group, entry.getId(), entry.getCategory());
+	}
+
+	/** Shows an effect in a group on top of the one it belongs to, or stops doing so. */
+	public void setAlsoShown(CatalogEntry entry, EffectGroup group, boolean on)
+	{
+		model.setAlso(entry.getId(), entry.getCategory(), group.getId(), on);
 		changed();
 	}
 

@@ -25,6 +25,8 @@ public class SharedGroup
 	public List<EffectCategory> categories;
 	/** Effects moved into this group from elsewhere. */
 	public List<String> effects;
+	/** Effects shown in this group on top of the group they belong to. */
+	public List<String> also;
 	/** Every effect in the group. Only written when a single group is shared on its own. */
 	public List<String> members;
 }

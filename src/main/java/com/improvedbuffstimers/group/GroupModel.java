@@ -5,8 +5,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.annotation.Nullable;
 
 /**
@@ -21,11 +23,37 @@ public class GroupModel
 	private volatile List<EffectGroup> groups;
 	/** Effect id to group id, only for effects moved out of their category's built-in group. */
 	private volatile Map<String, String> moved;
+	/** Effect id to the ids of groups it also shows in, on top of the one it belongs to. Never changed in place. */
+	private volatile Map<String, Set<String>> also;
 
 	public GroupModel(List<EffectGroup> groups, Map<String, String> moved)
 	{
+		this(groups, moved, Collections.emptyMap());
+	}
+
+	public GroupModel(List<EffectGroup> groups, Map<String, String> moved, Map<String, Set<String>> also)
+	{
 		this.groups = Collections.unmodifiableList(new ArrayList<>(groups));
 		this.moved = Collections.unmodifiableMap(new HashMap<>(moved));
+		this.also = copyOf(also);
+	}
+
+	private static Map<String, Set<String>> copyOf(Map<String, Set<String>> also)
+	{
+		final Map<String, Set<String>> copy = new HashMap<>();
+		for (Map.Entry<String, Set<String>> e : also.entrySet())
+		{
+			if (!e.getValue().isEmpty())
+			{
+				copy.put(e.getKey(), Collections.unmodifiableSet(new HashSet<>(e.getValue())));
+			}
+		}
+		return Collections.unmodifiableMap(copy);
+	}
+
+	public Map<String, Set<String>> getAlso()
+	{
+		return also;
 	}
 
 	public static GroupModel defaults()
@@ -76,8 +104,38 @@ public class GroupModel
 		return null;
 	}
 
-	/** True when the effect with this id and category belongs to the group. */
+	/** True when the effect with this id and category shows in the group: it belongs there, or is also shown there. */
 	public boolean owns(EffectGroup group, String effectId, EffectCategory category)
+	{
+		if (isHome(group, effectId, category))
+		{
+			return true;
+		}
+		final Set<String> extra = also.get(effectId);
+		return extra != null && extra.contains(group.getId());
+	}
+
+	/** True when the group shows the effect as an extra, on top of the group it belongs to. */
+	public boolean isCopy(EffectGroup group, String effectId, EffectCategory category)
+	{
+		return !isHome(group, effectId, category) && owns(group, effectId, category);
+	}
+
+	/** True when any group showing the effect is one that draws. */
+	public boolean isShown(String effectId, EffectCategory category)
+	{
+		for (EffectGroup group : groups)
+		{
+			if (group.getStyle() != GroupStyle.HIDDEN && owns(group, effectId, category))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** True when the group is the one the effect belongs to. Every effect has exactly one. */
+	public boolean isHome(EffectGroup group, String effectId, EffectCategory category)
 	{
 		final String movedTo = moved.get(effectId);
 		if (movedTo != null)
@@ -91,7 +149,7 @@ public class GroupModel
 	{
 		for (EffectGroup group : groups)
 		{
-			if (owns(group, effectId, category))
+			if (isHome(group, effectId, category))
 			{
 				return group;
 			}
@@ -134,6 +192,14 @@ public class GroupModel
 		nextMoved.values().removeIf(groupId::equals);
 		final List<EffectGroup> next = new ArrayList<>(groups);
 		next.remove(group);
+		final Map<String, Set<String>> nextAlso = new HashMap<>();
+		for (Map.Entry<String, Set<String>> e : also.entrySet())
+		{
+			final Set<String> left = new HashSet<>(e.getValue());
+			left.remove(groupId);
+			nextAlso.put(e.getKey(), left);
+		}
+		also = copyOf(nextAlso);
 
 		// Publish the membership change first so no effect ever points at a missing group
 		moved = Collections.unmodifiableMap(nextMoved);
@@ -161,5 +227,24 @@ public class GroupModel
 			next.put(effectId, groupId);
 		}
 		moved = Collections.unmodifiableMap(next);
+		// It belongs there now, so it is no longer an extra there
+		setAlso(effectId, category, groupId, false);
+	}
+
+	/** Shows an effect in a group on top of the one it belongs to, or stops doing so. */
+	public synchronized void setAlso(String effectId, EffectCategory category, String groupId, boolean on)
+	{
+		final EffectGroup target = find(groupId);
+		if (target == null || (on && isHome(target, effectId, category)))
+		{
+			return;
+		}
+		final Map<String, Set<String>> next = new HashMap<>(also);
+		final Set<String> ids = new HashSet<>(next.getOrDefault(effectId, Collections.emptySet()));
+		if (on ? ids.add(groupId) : ids.remove(groupId))
+		{
+			next.put(effectId, ids);
+			also = copyOf(next);
+		}
 	}
 }

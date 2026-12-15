@@ -17,6 +17,14 @@ To find an effect quickly, type part of its name in the search box at the top of
 
 Click the three dots beside the effect and choose **Pop out on its own**. It gets a group to itself, which you can place and style like any other. This is handy for the one timer you always want in the middle of the screen.
 
+## Show one effect in more than one group
+
+Moving an effect takes it out of the group it was in. To have it in both, click the three dots beside it, open **Also show in** and tick the other groups. It stays where it is and appears in those as well, marked **(also here)** in their lists.
+
+To take it out of one of those groups again, click its three dots there and choose **Stop showing it here**, or untick the group under **Also show in**.
+
+Its alerts, bar colour and the tick box that switches it off belong to the effect, so they are the same in every group it shows in.
+
 ## Rename or delete a group
 
 Click the three dots on the group's own header.

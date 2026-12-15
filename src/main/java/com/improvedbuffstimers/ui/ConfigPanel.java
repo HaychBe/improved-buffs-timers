@@ -1020,12 +1020,14 @@ public class ConfigPanel extends PluginPanel
 
 		row.add(new JLabel(new EffectIcon(entry.getIcon())), BorderLayout.WEST);
 
-		final JCheckBox shown = new JCheckBox(entry.getName(), groups.isEnabled(entry));
+		final boolean copy = groups.isCopy(current, entry);
+		final JCheckBox shown = new JCheckBox(copy ? entry.getName() + " (also here)" : entry.getName(), groups.isEnabled(entry));
 		shown.setOpaque(false);
 		shown.setFocusPainted(false);
 		shown.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 		shown.setFont(FontManager.getRunescapeSmallFont());
-		shown.setToolTipText(entry.getName() + ": untick to never show it");
+		shown.setToolTipText(entry.getName() + (copy ? ": also shown here, on top of the group it belongs to. " : ": ") + "Untick to never show it"
+			+ (copy ? " in any group" : ""));
 		// Lets a long name be cut short instead of pushing the Move button off the card
 		shown.setMinimumSize(new Dimension(0, shown.getPreferredSize().height));
 		shown.setPreferredSize(new Dimension(0, shown.getPreferredSize().height));
@@ -1050,26 +1052,52 @@ public class ConfigPanel extends PluginPanel
 	private JPopupMenu effectMenu(CatalogEntry entry, EffectGroup current, boolean canAlert)
 	{
 		final JPopupMenu menu = new JPopupMenu();
-		for (EffectGroup target : groups.getGroups())
+		if (groups.isCopy(current, entry))
 		{
-			if (target != current)
+			// It only visits this group, so the one thing to do with its place here is to end the visit
+			final JMenuItem remove = new JMenuItem("Stop showing it here");
+			remove.setToolTipText("It stays in the group it belongs to");
+			remove.addActionListener(a ->
 			{
-				final JMenuItem item = new JMenuItem("Move to " + target.getName());
-				item.addActionListener(a ->
-				{
-					groups.move(entry, target);
-					rebuildList();
-				});
-				menu.add(item);
-			}
+				groups.setAlsoShown(entry, current, false);
+				rebuildList();
+			});
+			menu.add(remove);
 		}
-		final JMenuItem popOut = new JMenuItem("Pop out on its own");
-		popOut.addActionListener(a ->
+		else
 		{
-			expanded.add(groups.popOut(entry).getId());
-			rebuildList();
-		});
-		menu.add(popOut);
+			final JMenu also = new JMenu("Also show in");
+			also.setToolTipText("Show this effect in other groups as well, without moving it");
+			for (EffectGroup target : groups.getGroups())
+			{
+				if (target != current)
+				{
+					final JMenuItem item = new JMenuItem("Move to " + target.getName());
+					item.addActionListener(a ->
+					{
+						groups.move(entry, target);
+						rebuildList();
+					});
+					menu.add(item);
+
+					final JCheckBoxMenuItem extra = new JCheckBoxMenuItem(target.getName(), groups.isCopy(target, entry));
+					extra.addActionListener(a ->
+					{
+						groups.setAlsoShown(entry, target, extra.isSelected());
+						rebuildList();
+					});
+					also.add(extra);
+				}
+			}
+			final JMenuItem popOut = new JMenuItem("Pop out on its own");
+			popOut.addActionListener(a ->
+			{
+				expanded.add(groups.popOut(entry).getId());
+				rebuildList();
+			});
+			menu.add(popOut);
+			menu.add(also);
+		}
 
 		menu.addSeparator();
 		final Color chosenBar = barColors.get(entry.getId());

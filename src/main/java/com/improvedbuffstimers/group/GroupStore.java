@@ -32,6 +32,8 @@ public final class GroupStore
 		GroupLook look;
 		List<EffectCategory> categories;
 		List<String> effects;
+		/** Effects shown here on top of the group they belong to. Left out when there are none. */
+		List<String> also;
 	}
 
 	private GroupStore()
@@ -61,6 +63,21 @@ public final class GroupStore
 				}
 			}
 			saved.effects.sort(null);
+			for (Map.Entry<String, Set<String>> e : model.getAlso().entrySet())
+			{
+				if (e.getValue().contains(group.getId()))
+				{
+					if (saved.also == null)
+					{
+						saved.also = new ArrayList<>();
+					}
+					saved.also.add(e.getKey());
+				}
+			}
+			if (saved.also != null)
+			{
+				saved.also.sort(null);
+			}
 			out.add(saved);
 		}
 		return gson.toJson(out);
@@ -74,6 +91,7 @@ public final class GroupStore
 	{
 		final List<EffectGroup> groups = new ArrayList<>();
 		final Map<String, String> moved = new HashMap<>();
+		final Map<String, Set<String>> also = new HashMap<>();
 		final Set<String> ids = new HashSet<>();
 		final Set<EffectCategory> owned = EnumSet.noneOf(EffectCategory.class);
 
@@ -141,6 +159,16 @@ public final class GroupStore
 						}
 					}
 				}
+				if (s.also != null)
+				{
+					for (String effectId : s.also)
+					{
+						if (effectId != null)
+						{
+							also.computeIfAbsent(effectId, k -> new HashSet<>()).add(s.id);
+						}
+					}
+				}
 			}
 		}
 
@@ -160,6 +188,6 @@ public final class GroupStore
 			}
 		}
 
-		return new GroupModel(groups, moved);
+		return new GroupModel(groups, moved, also);
 	}
 }

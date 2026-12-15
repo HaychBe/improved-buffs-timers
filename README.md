@@ -14,6 +14,7 @@ It tracks everything the built-in Timers & Buffs plugin does, plus the stat boos
 - **Expiry warning**: timers change colour, and optionally flash, when they are about to run out.
 - **Expired timers stay briefly**: optionally keep a timer on show as "Expired" for a few seconds after it runs out, so you notice it has gone.
 - **Bar colours**: give any effect its own bar colour.
+- **One effect in several groups**: show an effect in other groups as well as its own, so a small group can repeat a few timers from your main lists.
 - **A look per group**: any group can have its own font, text size, colours and sizes, instead of the ones every group shares.
 - **Share and reset**: copy your whole setup, or a single group, as a line of text for someone else to paste in. Choose which parts to share or use: groups, positions, alerts and colours. Reset any part to its defaults, with an undo.
 - **Saved setups**: keep several whole setups under names, such as one for bossing and one for skilling, and switch between them from the top of the side panel.
@@ -54,7 +55,6 @@ Short step-by-step guides:
 
 Ideas that are not built yet:
 
-- **The same effect in several groups**: an effect currently belongs to one group. Allowing copies would let a small group repeat a few timers from your main lists.
 - **Place-specific groups**: a group that only shows in places you choose, such as a "Vorkath" group with Vengeance and antifire that appears when you enter the fight. Places would come from a built-in list of common bosses and activities, or be added by standing there and clicking a button, which remembers that whole area of the map rather than one tile. The group disappears when you leave or teleport away, and your everyday groups can be hidden while it is showing.
 
 ## Licence
