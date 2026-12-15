@@ -180,17 +180,17 @@ public interface ImprovedBuffsTimersConfig extends Config
 		return FontChoice.OVERLAY_DEFAULT;
 	}
 
-	@Range(max = 32)
+	@Range(min = 8, max = 32)
 	@ConfigItem(
 		keyName = "textSize",
 		name = "Text size",
-		description = "Size of the text in the plugin's overlays. 0 keeps the font's normal size."
+		description = "Size of the text in the plugin's overlays."
 			+ " The RuneScape fonts look sharpest at their normal size (16) or double it (32).",
 		position = 15
 	)
 	default int textSize()
 	{
-		return 0;
+		return 16;
 	}
 
 	@ConfigItem(
