@@ -1,0 +1,143 @@
+package com.improvedbuffstimers.group;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
+import com.improvedbuffstimers.effect.EffectCategory;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import javax.annotation.Nullable;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Turns the groups into JSON for saving in the plugin's config, and back. Loading is forgiving:
+ * anything unreadable or inconsistent falls back to defaults so a bad save never hides effects.
+ */
+@Slf4j
+public final class GroupStore
+{
+	private static final class SavedGroup
+	{
+		String id;
+		String name;
+		GroupStyle style;
+		List<EffectCategory> categories;
+		List<String> effects;
+	}
+
+	private GroupStore()
+	{
+	}
+
+	public static String toJson(Gson gson, GroupModel model)
+	{
+		final List<SavedGroup> out = new ArrayList<>();
+		for (EffectGroup group : model.getGroups())
+		{
+			final SavedGroup saved = new SavedGroup();
+			saved.id = group.getId();
+			saved.name = group.getName();
+			saved.style = group.getStyle();
+			saved.categories = new ArrayList<>(group.getCategories());
+			saved.effects = new ArrayList<>();
+			for (Map.Entry<String, String> e : model.getMoved().entrySet())
+			{
+				if (e.getValue().equals(group.getId()))
+				{
+					saved.effects.add(e.getKey());
+				}
+			}
+			saved.effects.sort(null);
+			out.add(saved);
+		}
+		return gson.toJson(out);
+	}
+
+	/**
+	 * @param json        saved groups, or null when nothing has been saved yet
+	 * @param firstStyles style to give a built-in group when it is created fresh, or null for its default
+	 */
+	public static GroupModel fromJson(Gson gson, @Nullable String json, Function<EffectCategory, GroupStyle> firstStyles)
+	{
+		final List<EffectGroup> groups = new ArrayList<>();
+		final Map<String, String> moved = new HashMap<>();
+		final Set<String> ids = new HashSet<>();
+		final Set<EffectCategory> owned = EnumSet.noneOf(EffectCategory.class);
+
+		SavedGroup[] saved = null;
+		if (json != null && !json.isEmpty())
+		{
+			try
+			{
+				saved = gson.fromJson(json, SavedGroup[].class);
+			}
+			catch (JsonParseException e)
+			{
+				log.warn("Saved groups could not be read; using the default groups", e);
+			}
+		}
+
+		if (saved != null)
+		{
+			for (SavedGroup s : saved)
+			{
+				if (s == null || s.id == null || s.id.isEmpty() || !ids.add(s.id))
+				{
+					continue;
+				}
+
+				final Set<EffectCategory> categories = EnumSet.noneOf(EffectCategory.class);
+				if (s.categories != null)
+				{
+					for (EffectCategory c : s.categories)
+					{
+						// A category can only have one home
+						if (c != null && owned.add(c))
+						{
+							categories.add(c);
+						}
+					}
+				}
+
+				groups.add(new EffectGroup(s.id,
+					s.name == null || s.name.trim().isEmpty() ? "Group" : s.name,
+					s.style != null ? s.style : GroupStyle.TEXT_LIST,
+					categories));
+
+				if (s.effects != null)
+				{
+					for (String effectId : s.effects)
+					{
+						if (effectId != null)
+						{
+							moved.putIfAbsent(effectId, s.id);
+						}
+					}
+				}
+			}
+		}
+
+		// Every category needs a built-in group to catch its effects
+		for (EffectCategory category : EffectCategory.values())
+		{
+			if (!owned.contains(category))
+			{
+				EffectGroup group = GroupModel.builtIn(category, firstStyles.apply(category));
+				if (!ids.add(group.getId()))
+				{
+					group = new EffectGroup(group.getId() + "-" + category.name().toLowerCase(), group.getName(),
+						group.getStyle(), group.getCategories());
+					ids.add(group.getId());
+				}
+				groups.add(group);
+			}
+		}
+
+		return new GroupModel(groups, moved);
+	}
+}

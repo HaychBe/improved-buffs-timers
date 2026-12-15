@@ -1,0 +1,281 @@
+package com.improvedbuffstimers;
+
+import com.google.gson.Gson;
+import com.google.inject.Provides;
+import com.improvedbuffstimers.effect.BoostTracker;
+import com.improvedbuffstimers.effect.EffectFeed;
+import com.improvedbuffstimers.effect.EffectTracker;
+import com.improvedbuffstimers.effect.EffectType;
+import com.improvedbuffstimers.effect.FreezeTimers;
+import com.improvedbuffstimers.effect.IconCache;
+import com.improvedbuffstimers.effect.VarTimers;
+import com.improvedbuffstimers.group.GroupManager;
+import com.improvedbuffstimers.overlay.RenderOptions;
+import com.improvedbuffstimers.ui.ConfigPanel;
+import com.improvedbuffstimers.ui.Icons;
+import java.awt.Color;
+import javax.inject.Inject;
+import javax.swing.SwingUtilities;
+import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.ChatMessageType;
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.events.ActorDeath;
+import net.runelite.api.events.ChatMessage;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
+import net.runelite.api.events.GraphicChanged;
+import net.runelite.api.events.StatChanged;
+import net.runelite.api.events.VarbitChanged;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.config.RuneLiteConfig;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.PluginChanged;
+import net.runelite.client.events.ProfileChanged;
+import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.plugins.PluginManager;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.ui.overlay.components.ComponentConstants;
+
+@Slf4j
+@PluginDescriptor(
+	name = "Improved Buffs & Timers",
+	description = "Shows buffs, timers and stat boosts in clean, movable overlays",
+	tags = {"timers", "buffs", "boosts", "overlay", "potion", "cooldown", "combat", "bars"},
+	internalName = "improved-buffs-timers"
+)
+public class ImprovedBuffsTimersPlugin extends Plugin
+{
+	@Inject
+	private Client client;
+
+	@Inject
+	private ClientThread clientThread;
+
+	@Inject
+	private OverlayManager overlayManager;
+
+	@Inject
+	private ImprovedBuffsTimersConfig config;
+
+	@Inject
+	private RuneLiteConfig runeLiteConfig;
+
+	@Inject
+	private IconCache iconCache;
+
+	@Inject
+	private ConfigManager configManager;
+
+	@Inject
+	private Gson gson;
+
+	@Inject
+	private ClientToolbar clientToolbar;
+
+	@Inject
+	private PluginManager pluginManager;
+
+	private final RenderOptions options = new RenderOptions();
+	private EffectTracker effects;
+	private VarTimers varTimers;
+	private BoostTracker boosts;
+	private FreezeTimers freezes;
+	private EffectFeed feed;
+	private GroupManager groups;
+	private ConfigPanel panel;
+	private NavigationButton navButton;
+
+	@Override
+	protected void startUp()
+	{
+		effects = new EffectTracker();
+		varTimers = new VarTimers(client, effects);
+		freezes = new FreezeTimers(client, effects);
+		boosts = new BoostTracker(client);
+		feed = new EffectFeed(effects, boosts);
+		groups = new GroupManager(this, overlayManager, configManager, gson, feed, iconCache, options, this::openPanel);
+		applyConfig();
+		groups.start();
+
+		panel = new ConfigPanel(groups, this::isCoreTimersEnabled);
+		navButton = NavigationButton.builder()
+			.tooltip("Improved Buffs & Timers")
+			.icon(Icons.panelIcon())
+			.priority(1)
+			.panel(panel)
+			.build();
+		clientToolbar.addNavigation(navButton);
+
+		// If the plugin is switched on mid-session, pick up what is already running.
+		clientThread.invokeLater(() ->
+		{
+			if (client.getGameState() == GameState.LOGGED_IN && varTimers != null)
+			{
+				varTimers.readCurrentState();
+				boosts.refresh();
+			}
+		});
+	}
+
+	@Override
+	protected void shutDown()
+	{
+		clientToolbar.removeNavigation(navButton);
+		navButton = null;
+		panel = null;
+		groups.stop();
+		groups = null;
+		freezes.reset();
+		effects.clear();
+		boosts.reset();
+		varTimers = null;
+		iconCache.clear();
+	}
+
+	@Subscribe
+	public void onVarbitChanged(VarbitChanged event)
+	{
+		varTimers.onVarChanged(event.getVarbitId(), event.getVarpId(), event.getValue());
+	}
+
+	@Subscribe
+	public void onStatChanged(StatChanged event)
+	{
+		boosts.onStatChanged(event.getSkill());
+	}
+
+	@Subscribe
+	public void onGameTick(GameTick event)
+	{
+		effects.pruneExpired();
+		freezes.onGameTick();
+		boosts.onGameTick();
+	}
+
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		switch (event.getGameState())
+		{
+			case LOGIN_SCREEN:
+			case HOPPING:
+				effects.remove(EffectType.TELEBLOCK);
+				boosts.resetTimers();
+				break;
+		}
+	}
+
+	@Subscribe
+	public void onGraphicChanged(GraphicChanged event)
+	{
+		freezes.onGraphicChanged(event.getActor());
+	}
+
+	@Subscribe
+	public void onChatMessage(ChatMessage event)
+	{
+		if (event.getType() == ChatMessageType.SPAM || event.getType() == ChatMessageType.GAMEMESSAGE)
+		{
+			freezes.onGameMessage(event.getMessage());
+		}
+	}
+
+	@Subscribe
+	public void onActorDeath(ActorDeath event)
+	{
+		if (event.getActor() == client.getLocalPlayer())
+		{
+			effects.removeOnDeath();
+		}
+	}
+
+	@Subscribe
+	public void onConfigChanged(ConfigChanged event)
+	{
+		if (ImprovedBuffsTimersConfig.GROUP.equals(event.getGroup()) || RuneLiteConfig.GROUP_NAME.equals(event.getGroup()))
+		{
+			applyConfig();
+			clientThread.invokeLater(() ->
+			{
+				if (boosts != null && client.getGameState() == GameState.LOGGED_IN)
+				{
+					boosts.refresh();
+				}
+			});
+		}
+	}
+
+	@Subscribe
+	public void onPluginChanged(PluginChanged event)
+	{
+		// Keeps the "core plugin is also on" note in the panel up to date
+		refreshPanel();
+	}
+
+	@Subscribe
+	public void onProfileChanged(ProfileChanged event)
+	{
+		// Groups are saved per profile
+		groups.stop();
+		groups.start();
+		refreshPanel();
+	}
+
+	private void openPanel()
+	{
+		SwingUtilities.invokeLater(() ->
+		{
+			if (navButton != null)
+			{
+				clientToolbar.openPanel(navButton);
+			}
+		});
+	}
+
+	private void refreshPanel()
+	{
+		SwingUtilities.invokeLater(() ->
+		{
+			if (panel != null)
+			{
+				panel.rebuild();
+			}
+		});
+	}
+
+	private boolean isCoreTimersEnabled()
+	{
+		for (Plugin plugin : pluginManager.getPlugins())
+		{
+			if ("Timers & Buffs".equals(plugin.getName()))
+			{
+				return pluginManager.isPluginEnabled(plugin);
+			}
+		}
+		return false;
+	}
+
+	private void applyConfig()
+	{
+		options.showIcons = config.showIcons();
+		options.nameColor = config.nameColor();
+		options.warningMillis = config.warningSeconds() * 1000L;
+		final Color background = runeLiteConfig.overlayBackgroundColor();
+		options.backgroundColor = background != null ? background : ComponentConstants.STANDARD_BACKGROUND_COLOR;
+		boosts.configure(config.boostsShown(), config.showNextBoostChange());
+		feed.setLinkBoosts(config.linkBoostTimers());
+		groups.settingsChanged();
+	}
+
+	@Provides
+	ImprovedBuffsTimersConfig provideConfig(ConfigManager configManager)
+	{
+		return configManager.getConfig(ImprovedBuffsTimersConfig.class);
+	}
+}

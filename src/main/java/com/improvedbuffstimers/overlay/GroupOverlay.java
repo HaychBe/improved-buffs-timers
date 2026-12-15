@@ -1,0 +1,138 @@
+package com.improvedbuffstimers.overlay;
+
+import com.improvedbuffstimers.effect.ActiveEffect;
+import com.improvedbuffstimers.effect.EffectFeed;
+import com.improvedbuffstimers.group.EffectGroup;
+import com.improvedbuffstimers.group.GroupManager;
+import com.improvedbuffstimers.group.GroupStyle;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.Stroke;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import net.runelite.api.MenuAction;
+import net.runelite.client.plugins.Plugin;
+import net.runelite.client.ui.overlay.Overlay;
+import net.runelite.client.ui.overlay.OverlayPosition;
+
+/**
+ * The movable overlay for one group. It draws nothing while the group has no active effects,
+ * and RuneLite keeps its saved position in the meantime. In layout mode it always draws, with
+ * stand-in effects if needed, plus an outline and the group's name.
+ */
+public class GroupOverlay extends Overlay
+{
+	private static final Stroke DASHED = new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{4, 3}, 0);
+	private static final Color LABEL_FILL = new Color(255, 255, 255, 215);
+	private static final Color LABEL_TEXT = new Color(40, 34, 26);
+	private static final int LABEL_PAD = 4;
+
+	private final String name;
+	private final EffectGroup group;
+	private final GroupManager manager;
+	private final EffectFeed feed;
+	private final Map<GroupStyle, StyleRenderer> renderers;
+	private final RenderOptions options;
+	private final List<ActiveEffect> visible = new ArrayList<>();
+	private final Dimension layoutSize = new Dimension();
+
+	public GroupOverlay(Plugin plugin, EffectGroup group, GroupManager manager, EffectFeed feed,
+		Map<GroupStyle, StyleRenderer> renderers, RenderOptions options, Runnable openPanel)
+	{
+		super(plugin);
+		this.name = "ImprovedBuffsTimers_" + group.getId();
+		this.group = group;
+		this.manager = manager;
+		this.feed = feed;
+		this.renderers = renderers;
+		this.options = options;
+		setPosition(OverlayPosition.TOP_LEFT);
+		setPriority(PRIORITY_MED);
+		// Shown when the overlay is Shift-right-clicked in the game
+		addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Open panel", "Improved Buffs & Timers", e -> openPanel.run());
+	}
+
+	/** RuneLite saves each overlay's position under this name, so it must stay the same between sessions. */
+	@Override
+	public String getName()
+	{
+		return name;
+	}
+
+	@Override
+	public Dimension render(Graphics2D graphics)
+	{
+		final StyleRenderer renderer = renderers.get(group.getStyle());
+		if (renderer == null)
+		{
+			return null;
+		}
+
+		final long now = System.currentTimeMillis();
+		visible.clear();
+		collect(feed.get(), now);
+
+		if (!manager.isLayoutMode())
+		{
+			return visible.isEmpty() ? null : renderer.render(graphics, visible, options, now);
+		}
+
+		if (visible.isEmpty())
+		{
+			visible.addAll(manager.samplesFor(group));
+		}
+		return renderLayout(graphics, renderer, now);
+	}
+
+	private Dimension renderLayout(Graphics2D g, StyleRenderer renderer, long now)
+	{
+		final FontMetrics fm = g.getFontMetrics();
+		final String label = group.getName();
+		final int labelHeight = fm.getHeight() + 2;
+		final int labelWidth = fm.stringWidth(label) + LABEL_PAD * 2;
+
+		int width = labelWidth;
+		int height = labelHeight;
+		if (!visible.isEmpty())
+		{
+			g.translate(0, labelHeight);
+			final Dimension drawn = renderer.render(g, visible, options, now);
+			g.translate(0, -labelHeight);
+			if (drawn != null)
+			{
+				width = Math.max(width, drawn.width);
+				height += drawn.height;
+			}
+		}
+
+		g.setColor(LABEL_FILL);
+		g.fillRect(0, 0, labelWidth, labelHeight);
+		g.setColor(LABEL_TEXT);
+		g.drawString(label, LABEL_PAD, 1 + fm.getAscent());
+
+		final Stroke stroke = g.getStroke();
+		g.setStroke(DASHED);
+		g.setColor(Color.WHITE);
+		g.drawRect(0, 0, width - 1, height - 1);
+		g.setStroke(stroke);
+
+		layoutSize.setSize(width, height);
+		return layoutSize;
+	}
+
+	private void collect(List<ActiveEffect> source, long now)
+	{
+		for (int i = 0, n = source.size(); i < n; i++)
+		{
+			final ActiveEffect e = source.get(i);
+			if (e.isVisible(now) && manager.owns(group, e))
+			{
+				visible.add(e);
+			}
+		}
+	}
+}

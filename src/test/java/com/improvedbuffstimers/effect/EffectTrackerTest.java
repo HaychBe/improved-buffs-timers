@@ -1,0 +1,139 @@
+package com.improvedbuffstimers.effect;
+
+import java.time.Duration;
+import java.util.function.IntUnaryOperator;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import org.junit.Before;
+import org.junit.Test;
+
+public class EffectTrackerTest
+{
+	private long now;
+	private EffectTracker tracker;
+
+	@Before
+	public void setUp()
+	{
+		now = 1_000_000;
+		tracker = new EffectTracker(() -> now);
+	}
+
+	private ActiveEffect only()
+	{
+		assertEquals(1, tracker.getActive().size());
+		return tracker.getActive().get(0);
+	}
+
+	@Test
+	public void varTimerConvertsTicksToTime()
+	{
+		// Stamina: the game reports units of 10 ticks
+		tracker.updateVar(EffectType.STAMINA, 20, i -> i * 10);
+
+		final ActiveEffect e = only();
+		assertEquals("STAMINA", e.getId());
+		assertEquals(200 * 600, e.remainingMillis(now));
+		assertEquals(200 * 600, e.getTotalMillis());
+		assertEquals(1.0, e.fractionLeft(now), 0.0001);
+	}
+
+	@Test
+	public void varTimerCountsDownAgainstOriginalLength()
+	{
+		tracker.updateVar(EffectType.STAMINA, 20, i -> i * 10);
+		now += 100 * 600;
+		tracker.updateVar(EffectType.STAMINA, 10, i -> i * 10);
+
+		final ActiveEffect e = only();
+		assertEquals(100 * 600, e.remainingMillis(now));
+		assertEquals(200 * 600, e.getTotalMillis());
+		assertEquals(0.5, e.fractionLeft(now), 0.0001);
+	}
+
+	@Test
+	public void refreshingAnEffectRestartsItsLength()
+	{
+		tracker.updateVar(EffectType.STAMINA, 4, i -> i * 10);
+		now += 30 * 600;
+		tracker.updateVar(EffectType.STAMINA, 1, i -> i * 10);
+		// Another dose
+		tracker.updateVar(EffectType.STAMINA, 20, i -> i * 10);
+
+		final ActiveEffect e = only();
+		assertEquals(200 * 600, e.getTotalMillis());
+		assertEquals(1.0, e.fractionLeft(now), 0.0001);
+	}
+
+	@Test
+	public void varTimerRemovedAtZero()
+	{
+		tracker.updateVar(EffectType.IMBUEDHEART, 5, i -> i * 10);
+		tracker.updateVar(EffectType.IMBUEDHEART, 0, i -> i * 10);
+		assertTrue(tracker.getActive().isEmpty());
+	}
+
+	@Test
+	public void customRemoveCheck()
+	{
+		// Teleblock: the value passed in is already "cycles - 100"
+		tracker.updateVar(EffectType.TELEBLOCK, 400, i -> i <= 0, IntUnaryOperator.identity());
+		assertEquals(400 * 600, only().remainingMillis(now));
+
+		tracker.updateVar(EffectType.TELEBLOCK, -100, i -> i <= 0, IntUnaryOperator.identity());
+		assertTrue(tracker.getActive().isEmpty());
+	}
+
+	@Test
+	public void fixedTimerUsesItsOwnLength()
+	{
+		tracker.start(EffectType.VENGEANCE);
+		assertEquals(30_000, only().remainingMillis(now));
+	}
+
+	@Test(expected = IllegalArgumentException.class)
+	public void startingAVariableTimerWithoutALengthFails()
+	{
+		tracker.start(EffectType.STAMINA);
+	}
+
+	@Test
+	public void expiredTimersArePruned()
+	{
+		tracker.start(EffectType.VENGEANCE);
+		tracker.start(EffectType.HOME_TELEPORT, Duration.ofMinutes(5));
+
+		now += 30_000;
+		assertFalse(tracker.getActive().get(0).isVisible(now) && tracker.getActive().get(1).isVisible(now));
+		tracker.pruneExpired();
+
+		assertEquals("HOME_TELEPORT", only().getId());
+	}
+
+	@Test
+	public void untimedEffectStaysUntilTurnedOff()
+	{
+		tracker.setOn(EffectType.VENGEANCE_ACTIVE, true);
+		now += 3_600_000;
+		tracker.pruneExpired();
+
+		final ActiveEffect e = only();
+		assertFalse(e.isTimed());
+		assertTrue(e.isVisible(now));
+
+		tracker.setOn(EffectType.VENGEANCE_ACTIVE, false);
+		assertTrue(tracker.getActive().isEmpty());
+	}
+
+	@Test
+	public void activeListIsASnapshot()
+	{
+		tracker.start(EffectType.VENGEANCE);
+		final java.util.List<ActiveEffect> before = tracker.getActive();
+		tracker.remove(EffectType.VENGEANCE);
+
+		assertEquals(1, before.size());
+		assertTrue(tracker.getActive().isEmpty());
+	}
+}
