@@ -18,6 +18,8 @@ public class RenderOptions
 	public volatile Color warningColor = new Color(255, 80, 60);
 	public volatile long warningMillis = 10_000;
 	public volatile boolean flashWarning;
+	/** How long a countdown that has run out stays on show as expired. */
+	public volatile long lingerMillis;
 	/** Lines that flash in their own colour when about to run out, by effect id. Never changed in place. */
 	public volatile Map<String, Color> flashColors = Collections.emptyMap();
 	public volatile int iconSize = 36;

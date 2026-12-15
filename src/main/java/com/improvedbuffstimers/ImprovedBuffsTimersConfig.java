@@ -221,6 +221,20 @@ public interface ImprovedBuffsTimersConfig extends Config
 		return 100;
 	}
 
+	@Range(max = 30)
+	@Units(Units.SECONDS)
+	@ConfigItem(
+		keyName = "lingerSeconds",
+		name = "Keep expired timers for",
+		description = "Show a timer as Expired for this long after it runs out, instead of it vanishing; 0 turns that off."
+			+ " Effects that end early, such as when you die, still go straight away.",
+		position = 17
+	)
+	default int lingerSeconds()
+	{
+		return 0;
+	}
+
 	@ConfigItem(
 		keyName = "tzhaarStartTime",
 		name = "",

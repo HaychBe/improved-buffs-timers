@@ -100,7 +100,15 @@ public class GroupOverlay extends Overlay
 
 		if (visible.isEmpty())
 		{
-			visible.addAll(manager.samplesFor(group));
+			final List<ActiveEffect> samples = manager.samplesFor(group);
+			for (int i = 0, n = samples.size(); i < n; i++)
+			{
+				// During a test countdown the stand-ins run out, and go just as real timers do
+				if (samples.get(i).isVisible(now, options.lingerMillis))
+				{
+					visible.add(samples.get(i));
+				}
+			}
 		}
 		group.getSort().sort(visible);
 		return anchored(renderLayout(graphics, renderer, now));
@@ -184,7 +192,7 @@ public class GroupOverlay extends Overlay
 		for (int i = 0, n = source.size(); i < n; i++)
 		{
 			final ActiveEffect e = source.get(i);
-			if (e.isVisible(now) && manager.owns(group, e))
+			if (e.isVisible(now, options.lingerMillis) && manager.owns(group, e))
 			{
 				visible.add(e);
 			}

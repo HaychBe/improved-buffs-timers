@@ -113,7 +113,7 @@ public class EffectFeed
 			dirty = false;
 			lastEffects = a;
 			lastBoosts = b;
-			merged = merge(without(a, disabled), without(b, disabled), linkBoosts, shown);
+			merged = merge(without(a, disabled), without(b, disabled), linkBoosts, shown, System.currentTimeMillis());
 		}
 		return merged;
 	}
@@ -138,6 +138,16 @@ public class EffectFeed
 	static List<ActiveEffect> merge(List<ActiveEffect> timers, List<ActiveEffect> boostRows, boolean link,
 		BiPredicate<String, EffectCategory> shown)
 	{
+		return merge(timers, boostRows, link, shown, 0);
+	}
+
+	/**
+	 * @param now timers that ended before this are not combined with boosts: one that has run out
+	 *            and is only still on show as expired no longer holds anything up
+	 */
+	static List<ActiveEffect> merge(List<ActiveEffect> timers, List<ActiveEffect> boostRows, boolean link,
+		BiPredicate<String, EffectCategory> shown, long now)
+	{
 		final List<ActiveEffect> out = new ArrayList<>(timers.size() + boostRows.size());
 		if (!link)
 		{
@@ -154,7 +164,7 @@ public class EffectFeed
 		{
 			final String[] targets = LINKS.get(timer.getId());
 			boolean absorbed = false;
-			if (targets != null && timer.isTimed())
+			if (targets != null && timer.isTimed() && timer.getEndMillis() > now)
 			{
 				for (String target : targets)
 				{

@@ -159,4 +159,16 @@ public class EffectFeedTest
 		assertFalse(find(out, "BOOST_RANGED").isTimed());
 		assertNotNull(find(out, BoostTracker.NEXT_DRAIN_ID));
 	}
+
+	@Test
+	public void aPotionThatHasRunOutNoLongerHoldsUpItsBoost()
+	{
+		final List<ActiveEffect> out = EffectFeed.merge(
+			Arrays.asList(timer(EffectType.DIVINE_RANGING, 100_000)), Arrays.asList(boost("RANGED", 12)),
+			true, (id, category) -> true, 100_500);
+
+		// The boost is back to a plain boost, and the potion is its own (expired) line
+		assertFalse(find(out, "BOOST_RANGED").isTimed());
+		assertNotNull(find(out, EffectType.DIVINE_RANGING.id()));
+	}
 }

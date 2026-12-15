@@ -15,6 +15,8 @@ final class Draw
 	private static final Color PLACEHOLDER = new Color(232, 224, 200);
 	/** Space between a boost amount and the time that follows it. */
 	private static final int PART_GAP = 6;
+	/** Shown in place of the time left once a countdown has run out. */
+	private static final String EXPIRED = "Expired";
 
 	private Draw()
 	{
@@ -36,6 +38,11 @@ final class Draw
 		{
 			return e.getText();
 		}
+		if (e.isExpired(now))
+		{
+			// Short enough to fit under an icon
+			return TimeFormat.format(0);
+		}
 		final String time = time(e, now);
 		return time != null ? time : "";
 	}
@@ -43,6 +50,10 @@ final class Draw
 	/** Time left for a countdown, time so far for a count-up, or null when the effect has neither. */
 	private static String time(ActiveEffect e, long now)
 	{
+		if (e.isExpired(now))
+		{
+			return EXPIRED;
+		}
 		if (e.isTimed())
 		{
 			return TimeFormat.format(e.remainingMillis(now));
@@ -75,7 +86,7 @@ final class Draw
 	 */
 	static Color flash(ActiveEffect e, RenderOptions options, long now)
 	{
-		if (!e.isTimed() || options.flashColors.isEmpty()
+		if (!e.isTimed() || e.isExpired(now) || options.flashColors.isEmpty()
 			|| e.remainingMillis(now) >= Math.max(options.warningMillis, MIN_ALERT_MILLIS)
 			|| (now / FLASH_MILLIS) % 2 == 1)
 		{
@@ -96,6 +107,11 @@ final class Draw
 		if (flash != null)
 		{
 			return flash;
+		}
+		if (e.isExpired(now))
+		{
+			// Steady, not flashing: there is nothing left to act on
+			return options.warningColor;
 		}
 		if (!isExpiring(e, options, now))
 		{

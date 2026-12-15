@@ -213,7 +213,7 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 	{
 		final long test = testStart;
 		final long now = System.currentTimeMillis();
-		if (test > 0 ? now > Samples.testEnd(test, testWarningMillis(), sampleCount) : now - layoutModeSince > Samples.RESTART_MILLIS)
+		if (test > 0 ? now > Samples.testEnd(test, testWarningMillis(), sampleCount) + options.lingerMillis : now - layoutModeSince > Samples.RESTART_MILLIS)
 		{
 			// The test countdown has run out, or the ordinary stand-ins have been counting for a
 			// while: start the ordinary stand-ins afresh

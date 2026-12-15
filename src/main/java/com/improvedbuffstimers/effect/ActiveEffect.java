@@ -55,7 +55,24 @@ public class ActiveEffect
 	/** True while the effect should still be drawn. */
 	public boolean isVisible(long now)
 	{
-		return endMillis == 0 || endMillis > now;
+		return isVisible(now, 0);
+	}
+
+	/**
+	 * True while the effect should still be drawn, when countdowns that have run out stay on
+	 * show for a while.
+	 *
+	 * @param lingerMillis how long a countdown stays after it has run out
+	 */
+	public boolean isVisible(long now, long lingerMillis)
+	{
+		return endMillis == 0 || endMillis + lingerMillis > now;
+	}
+
+	/** True for a countdown that has run out. */
+	public boolean isExpired(long now)
+	{
+		return endMillis > 0 && endMillis <= now;
 	}
 
 	/** Share of the countdown still left, from 1 (just started) down to 0. */

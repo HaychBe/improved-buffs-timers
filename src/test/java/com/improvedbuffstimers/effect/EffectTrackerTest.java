@@ -1,9 +1,12 @@
 package com.improvedbuffstimers.effect;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.function.IntUnaryOperator;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import org.junit.Before;
 import org.junit.Test;
@@ -183,5 +186,98 @@ public class EffectTrackerTest
 		final ActiveEffect e = only();
 		assertEquals("1:05", e.getText());
 		assertFalse(e.isCountingUp());
+	}
+
+	@Test
+	public void withoutLingerARunOutTimerGoesAtOnce()
+	{
+		tracker.start(EffectType.STAMINA, Duration.ofSeconds(10));
+		now += 10_000;
+		tracker.pruneExpired();
+
+		assertTrue(tracker.getActive().isEmpty());
+	}
+
+	@Test
+	public void aRunOutTimerLingersThenGoes()
+	{
+		tracker.setLingerMillis(5_000);
+		tracker.start(EffectType.STAMINA, Duration.ofSeconds(10));
+
+		now += 10_000;
+		tracker.pruneExpired();
+		final ActiveEffect e = only();
+		assertTrue(e.isExpired(now));
+		assertTrue(e.isVisible(now, 5_000));
+
+		now += 4_000;
+		tracker.pruneExpired();
+		assertEquals(1, tracker.getActive().size());
+
+		now += 1_000;
+		tracker.pruneExpired();
+		assertTrue(tracker.getActive().isEmpty());
+	}
+
+	@Test
+	public void theListIsRebuiltOnceWhenATimerRunsOut()
+	{
+		tracker.setLingerMillis(5_000);
+		tracker.start(EffectType.STAMINA, Duration.ofSeconds(10));
+		final List<ActiveEffect> before = tracker.getActive();
+
+		now += 10_000;
+		tracker.pruneExpired();
+		final List<ActiveEffect> expired = tracker.getActive();
+		assertNotSame(before, expired);
+
+		now += 600;
+		tracker.pruneExpired();
+		assertSame(expired, tracker.getActive());
+	}
+
+	@Test
+	public void aTimerTheGameEndsAtItsLastMomentLingers()
+	{
+		tracker.setLingerMillis(5_000);
+		tracker.start(EffectType.STAMINA, Duration.ofSeconds(10));
+
+		now += 9_000;
+		tracker.remove(EffectType.STAMINA);
+
+		final ActiveEffect e = only();
+		assertTrue(e.isExpired(now));
+		// Removing it again changes nothing; it goes when its time is up
+		tracker.remove(EffectType.STAMINA);
+		assertEquals(1, tracker.getActive().size());
+		now += 5_000;
+		tracker.pruneExpired();
+		assertTrue(tracker.getActive().isEmpty());
+	}
+
+	@Test
+	public void aTimerEndedEarlyDoesNotLinger()
+	{
+		tracker.setLingerMillis(5_000);
+		tracker.start(EffectType.STAMINA, Duration.ofSeconds(60));
+
+		now += 10_000;
+		tracker.remove(EffectType.STAMINA);
+
+		assertTrue(tracker.getActive().isEmpty());
+	}
+
+	@Test
+	public void aLingeringTimerCanBeStartedAgain()
+	{
+		tracker.setLingerMillis(5_000);
+		tracker.start(EffectType.STAMINA, Duration.ofSeconds(10));
+		now += 10_000;
+		tracker.pruneExpired();
+
+		tracker.start(EffectType.STAMINA, Duration.ofSeconds(10));
+
+		assertFalse(only().isExpired(now));
+		assertEquals(10_000, only().remainingMillis(now));
 	}
 }

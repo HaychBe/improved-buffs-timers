@@ -29,11 +29,21 @@ public class EffectTracker
 		long startMillis;
 		String text;
 		Color textColor;
+		/** Run out, and being kept on show for a while. */
+		boolean lingering;
 	}
+
+	/**
+	 * An effect taken away with no more than this left is treated as having run out. Timers driven
+	 * by the game are removed when the game says so, which can be a tick or two before the
+	 * countdown shown reaches zero.
+	 */
+	private static final long RAN_OUT_MILLIS = 3 * TICK_MILLIS;
 
 	private final LongSupplier clock;
 	private final Map<EffectType, Entry> entries = new EnumMap<>(EffectType.class);
 	private volatile List<ActiveEffect> active = Collections.emptyList();
+	private long lingerMillis;
 
 	public EffectTracker()
 	{
@@ -43,6 +53,15 @@ public class EffectTracker
 	public EffectTracker(LongSupplier clock)
 	{
 		this.clock = clock;
+	}
+
+	/**
+	 * How long a countdown that has run out is kept, so it can be shown as expired. Effects that
+	 * are taken away early (death, being cancelled) never linger.
+	 */
+	public void setLingerMillis(long lingerMillis)
+	{
+		this.lingerMillis = Math.max(0, lingerMillis);
 	}
 
 	/** Currently active effects, in a stable order. Never modified after it is returned. */
@@ -168,10 +187,29 @@ public class EffectTracker
 
 	public void remove(EffectType type)
 	{
-		if (entries.remove(type) != null)
+		final Entry e = entries.get(type);
+		if (e == null)
 		{
-			rebuild();
+			return;
 		}
+		if (lingerMillis > 0 && e.endMillis > 0)
+		{
+			if (e.lingering)
+			{
+				// Already run out and on show; it goes when its time is up
+				return;
+			}
+			final long now = clock.getAsLong();
+			if (e.endMillis - now <= RAN_OUT_MILLIS)
+			{
+				e.endMillis = Math.min(e.endMillis, now);
+				e.lingering = true;
+				rebuild();
+				return;
+			}
+		}
+		entries.remove(type);
+		rebuild();
 	}
 
 	public void removeOnDeath()
@@ -182,7 +220,7 @@ public class EffectTracker
 		}
 	}
 
-	/** Drops countdowns that have run out. Call once per game tick. */
+	/** Drops countdowns that have run out and finished lingering. Call once per game tick. */
 	public void pruneExpired()
 	{
 		final long now = clock.getAsLong();
@@ -192,8 +230,17 @@ public class EffectTracker
 			final Entry e = it.next();
 			if (e.endMillis > 0 && e.endMillis <= now)
 			{
-				it.remove();
-				changed = true;
+				if (e.endMillis + lingerMillis <= now)
+				{
+					it.remove();
+					changed = true;
+				}
+				else if (!e.lingering)
+				{
+					// Rebuilt once so that anything reading the list sees it has run out
+					e.lingering = true;
+					changed = true;
+				}
 			}
 		}
 		if (changed)

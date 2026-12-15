@@ -438,6 +438,8 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		options.timeColor = config.timeColor();
 		options.warningColor = config.warningColor();
 		options.flashWarning = config.flashWarning();
+		options.lingerMillis = config.lingerSeconds() * 1000L;
+		effects.setLingerMillis(options.lingerMillis);
 		options.iconSize = config.iconSize();
 		options.barWidth = config.barWidth();
 		options.barHeight = config.barHeight();
