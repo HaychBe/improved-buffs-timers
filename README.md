@@ -27,6 +27,17 @@ Colours, sizes, font, the expiry warning, alert sound volume and stat boost opti
 
 If the built-in **Timers & Buffs** plugin is also on, you will see everything twice. Turn it off in the plugin list; this plugin cannot do that for you.
 
+## Guides
+
+Short step-by-step guides:
+
+- [First setup](docs/first-setup.md)
+- [Change how a group looks](docs/group-appearance.md)
+- [Make your own group](docs/custom-groups.md)
+- [Set an alert](docs/alerts.md)
+- [Potion timers on stat boosts](docs/potion-timers.md)
+- [Hide what you don't want](docs/hiding-effects.md)
+
 ## Notes
 
 - Only your own freeze timers are shown, never an opponent's.

@@ -1,0 +1,33 @@
+# Make your own group
+
+Use a group of your own when you want some effects somewhere else on screen, or drawn in a different style from the rest.
+
+## Create a group and fill it
+
+1. In the side panel, click **New group** and give it a name.
+2. Open the group that currently holds an effect you want to move.
+3. Click the three dots beside the effect and choose **Move to** followed by your new group's name.
+4. Turn on **Layout mode** and drag the new group into place.
+
+![The three-dot menu beside an effect, showing the Move to options](images/move-effect.png)
+
+To find an effect quickly, type part of its name in the search box at the top of the panel.
+
+## Put one effect on its own
+
+Click the three dots beside the effect and choose **Pop out on its own**. It gets a group to itself, which you can place and style like any other. This is handy for the one timer you always want in the middle of the screen.
+
+## Rename or delete a group
+
+Click the three dots on the group's own header.
+
+Deleting a group does not lose anything: its effects go back to the groups they started in. The four starting groups can be renamed but not deleted.
+
+## Example: a bossing group
+
+1. Create a group called "Bossing".
+2. Move overload, divine potions and Vengeance into it.
+3. Set its style to **Icon grid** and its order to **Least time left first**.
+4. Drag it next to your prayer orb.
+
+Next: [Set an alert](alerts.md)
