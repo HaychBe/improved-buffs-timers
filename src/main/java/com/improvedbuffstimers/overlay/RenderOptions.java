@@ -22,6 +22,8 @@ public class RenderOptions
 	public volatile long lingerMillis;
 	/** Lines that flash in their own colour when about to run out, by effect id. Never changed in place. */
 	public volatile Map<String, Color> flashColors = Collections.emptyMap();
+	/** Bar colours chosen for individual effects, by effect id. Never changed in place. */
+	public volatile Map<String, Color> barColors = Collections.emptyMap();
 	public volatile int iconSize = 36;
 	public volatile int barWidth = 150;
 	public volatile int barHeight = 18;

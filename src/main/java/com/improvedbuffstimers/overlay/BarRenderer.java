@@ -1,6 +1,7 @@
 package com.improvedbuffstimers.overlay;
 
 import com.improvedbuffstimers.effect.ActiveEffect;
+import com.improvedbuffstimers.effect.EffectCategory;
 import com.improvedbuffstimers.effect.IconCache;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -74,7 +75,8 @@ public class BarRenderer implements StyleRenderer
 			final int fill = (int) Math.round((barWidth - 2) * e.fractionLeft(now));
 			if (fill > 0)
 			{
-				g.setColor(fillColor(e));
+				final Color chosen = options.barColors.get(e.getId());
+				g.setColor(chosen != null ? chosen : fillColor(e));
 				g.fillRect(barX + 1, y + 1, fill, rowHeight - 2);
 			}
 
@@ -100,15 +102,25 @@ public class BarRenderer implements StyleRenderer
 
 	private static Color fillColor(ActiveEffect e)
 	{
-		switch (e.getCategory())
+		// A drained stat is shown in the combat (red) colour
+		if (e.getCategory() == EffectCategory.BOOST && e.getText() != null && e.getText().startsWith("-"))
+		{
+			return COMBAT;
+		}
+		return defaultColor(e.getCategory());
+	}
+
+	/** The bar colour effects of a category have unless the user has chosen another. */
+	public static Color defaultColor(EffectCategory category)
+	{
+		switch (category)
 		{
 			case COMBAT:
 				return COMBAT;
 			case COOLDOWN:
 				return COOLDOWN;
 			case BOOST:
-				// A drained stat is shown in the combat (red) colour
-				return e.getText() != null && e.getText().startsWith("-") ? COMBAT : BOOST;
+				return BOOST;
 			default:
 				return BUFF;
 		}

@@ -42,6 +42,7 @@ import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
+import com.improvedbuffstimers.overlay.BarColorStore;
 import com.improvedbuffstimers.overlay.GroupOverlay;
 import net.runelite.api.MenuAction;
 import net.runelite.client.ui.overlay.OverlayMenuEntry;
@@ -123,6 +124,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	private TzhaarTimer tzhaar;
 	private EffectFeed feed;
 	private AlertStore alerts;
+	private BarColorStore barColors;
 	private final ExpiryWatcher expiryWatcher = new ExpiryWatcher();
 	/** Watches layout mode's stand-ins during a test countdown, so alerts can be tried. */
 	private final ExpiryWatcher sampleWatcher = new ExpiryWatcher();
@@ -142,6 +144,8 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		feed = new EffectFeed(effects, boosts);
 		alerts = new AlertStore(configManager, gson);
 		alerts.load();
+		barColors = new BarColorStore(configManager, gson);
+		barColors.load();
 		expiryWatcher.reset();
 		sampleWatcher.reset();
 		groups = new GroupManager(this, overlayManager, configManager, gson, feed, iconCache, options, this::openPanel);
@@ -149,7 +153,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		applyConfig();
 		groups.start();
 
-		panel = new ConfigPanel(groups, alerts, this::applyAlerts, this::previewSound, colorPickerManager, iconCache, this::isCoreTimersEnabled, this::openSettings);
+		panel = new ConfigPanel(groups, alerts, this::applyAlerts, this::previewSound, barColors, this::applyBarColors, colorPickerManager, iconCache, this::isCoreTimersEnabled, this::openSettings);
 		navButton = NavigationButton.builder()
 			.tooltip("Improved Buffs & Timers")
 			.icon(Icons.panelIcon())
@@ -322,6 +326,8 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		groups.start();
 		alerts.load();
 		applyAlerts();
+		barColors.load();
+		applyBarColors();
 		refreshPanel();
 	}
 
@@ -383,6 +389,12 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	private int alertVolume()
 	{
 		return Math.max(1, Math.round(config.alertVolume() * SoundEffectVolume.HIGH / 100f));
+	}
+
+	/** Passes the per-effect bar colours to the overlays; call after one changes. */
+	private void applyBarColors()
+	{
+		options.barColors = barColors.colors();
 	}
 
 	/** Passes the per-effect flash colours to the overlays; call after alert settings change. */
@@ -460,6 +472,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		boosts.configure(config.boostsShown(), config.showNextBoostChange());
 		feed.setLinkBoosts(config.linkBoostTimers());
 		applyAlerts();
+		applyBarColors();
 		groups.settingsChanged();
 	}
 

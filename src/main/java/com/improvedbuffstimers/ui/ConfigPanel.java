@@ -13,6 +13,8 @@ import com.improvedbuffstimers.group.GroupManager;
 import com.improvedbuffstimers.group.GroupSort;
 import com.improvedbuffstimers.group.GroupStyle;
 import com.improvedbuffstimers.group.Samples;
+import com.improvedbuffstimers.overlay.BarColorStore;
+import com.improvedbuffstimers.overlay.BarRenderer;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -85,6 +87,8 @@ public class ConfigPanel extends PluginPanel
 	private final AlertStore alerts;
 	private final Runnable alertsChanged;
 	private final Consumer<AlertSound> previewSound;
+	private final BarColorStore barColors;
+	private final Runnable barColorsChanged;
 	private final ColorPickerManager colorPickerManager;
 	private final IconCache icons;
 	private final BooleanSupplier coreTimersEnabled;
@@ -102,8 +106,10 @@ public class ConfigPanel extends PluginPanel
 	/**
 	 * @param alertsChanged run after an effect's alert settings change, so the overlays pick them up
 	 * @param previewSound  plays a sound once, when one is chosen
+	 * @param barColorsChanged run after an effect's bar colour changes, so the overlays pick it up
 	 */
 	public ConfigPanel(GroupManager groups, AlertStore alerts, Runnable alertsChanged, Consumer<AlertSound> previewSound,
+		BarColorStore barColors, Runnable barColorsChanged,
 		ColorPickerManager colorPickerManager,
 		IconCache icons, BooleanSupplier coreTimersEnabled, Runnable openSettings)
 	{
@@ -111,6 +117,8 @@ public class ConfigPanel extends PluginPanel
 		this.alerts = alerts;
 		this.alertsChanged = alertsChanged;
 		this.previewSound = previewSound;
+		this.barColors = barColors;
+		this.barColorsChanged = barColorsChanged;
 		this.colorPickerManager = colorPickerManager;
 		this.icons = icons;
 		this.coreTimersEnabled = coreTimersEnabled;
@@ -513,6 +521,27 @@ public class ConfigPanel extends PluginPanel
 		});
 		menu.add(popOut);
 
+		menu.addSeparator();
+		final Color chosenBar = barColors.get(entry.getId());
+		final Color shownBar = chosenBar != null ? chosenBar : BarRenderer.defaultColor(entry.getCategory());
+		final JMenuItem bar = new JMenuItem("Bar colour...", new SwatchIcon(shownBar));
+		bar.setToolTipText("The colour of its bar, in groups drawn as bars");
+		bar.addActionListener(a ->
+		{
+			final RuneliteColorPicker picker = colorPickerManager.create(
+				SwingUtilities.windowForComponent(this), shownBar, "Bar colour for " + entry.getName(), true);
+			picker.setLocationRelativeTo(this);
+			picker.setOnClose(chosen -> setBarColor(entry, new Color(chosen.getRGB() & 0xFFFFFF)));
+			picker.setVisible(true);
+		});
+		menu.add(bar);
+		if (chosenBar != null)
+		{
+			final JMenuItem usual = new JMenuItem("Use the usual bar colour");
+			usual.addActionListener(a -> setBarColor(entry, null));
+			menu.add(usual);
+		}
+
 		if (!canAlert)
 		{
 			return menu;
@@ -564,6 +593,12 @@ public class ConfigPanel extends PluginPanel
 		});
 		menu.add(colour);
 		return menu;
+	}
+
+	private void setBarColor(CatalogEntry entry, Color color)
+	{
+		barColors.set(entry.getId(), color);
+		barColorsChanged.run();
 	}
 
 	private void setAlert(CatalogEntry entry, AlertSettings settings)
