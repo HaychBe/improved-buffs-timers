@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiPredicate;
 import net.runelite.api.Skill;
 
@@ -49,6 +50,7 @@ public class EffectFeed
 
 	private volatile boolean linkBoosts = true;
 	private volatile BiPredicate<String, EffectCategory> shown = (id, category) -> true;
+	private volatile Set<String> disabled = Collections.emptySet();
 	private volatile boolean dirty = true;
 
 	private List<ActiveEffect> lastEffects;
@@ -79,6 +81,13 @@ public class EffectFeed
 		dirty = true;
 	}
 
+	/** Effects the user has switched off; they are never shown. */
+	public void setDisabled(Set<String> disabled)
+	{
+		this.disabled = disabled;
+		dirty = true;
+	}
+
 	/** Call when groups or their styles change. */
 	public void invalidate()
 	{
@@ -95,9 +104,26 @@ public class EffectFeed
 			dirty = false;
 			lastEffects = a;
 			lastBoosts = b;
-			merged = merge(a, b, linkBoosts, shown);
+			merged = merge(without(a, disabled), without(b, disabled), linkBoosts, shown);
 		}
 		return merged;
+	}
+
+	static List<ActiveEffect> without(List<ActiveEffect> list, Set<String> disabled)
+	{
+		if (disabled.isEmpty())
+		{
+			return list;
+		}
+		final List<ActiveEffect> kept = new ArrayList<>(list.size());
+		for (ActiveEffect e : list)
+		{
+			if (!disabled.contains(e.getId()))
+			{
+				kept.add(e);
+			}
+		}
+		return kept;
 	}
 
 	static List<ActiveEffect> merge(List<ActiveEffect> timers, List<ActiveEffect> boostRows, boolean link,

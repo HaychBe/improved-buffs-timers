@@ -2,6 +2,7 @@ package com.improvedbuffstimers.effect;
 
 import java.awt.Color;
 import javax.annotation.Nullable;
+import lombok.AllArgsConstructor;
 import lombok.Value;
 
 /**
@@ -9,6 +10,7 @@ import lombok.Value;
  * Immutable, so the overlays can read it every frame without locking.
  */
 @Value
+@AllArgsConstructor
 public class ActiveEffect
 {
 	/** Stable id, used to assign the effect to a group. */
@@ -26,6 +28,19 @@ public class ActiveEffect
 	String text;
 	@Nullable
 	Color textColor;
+	/** Wall-clock time a count-up (elapsed time) started, or 0 when this is not a count-up. */
+	long startMillis;
+
+	public ActiveEffect(String id, String name, EffectCategory category, @Nullable IconRef icon,
+		long endMillis, long totalMillis, @Nullable String text, @Nullable Color textColor)
+	{
+		this(id, name, category, icon, endMillis, totalMillis, text, textColor, 0);
+	}
+
+	public boolean isCountingUp()
+	{
+		return startMillis > 0;
+	}
 
 	public boolean isTimed()
 	{

@@ -16,6 +16,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
@@ -195,10 +196,14 @@ public class ConfigPanel extends PluginPanel
 		row.setOpaque(false);
 		row.setBorder(BorderFactory.createEmptyBorder(1, 0, 1, 0));
 
-		final JLabel label = new JLabel(entry.getName());
-		label.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-		label.setFont(FontManager.getRunescapeSmallFont());
-		row.add(label, BorderLayout.CENTER);
+		final JCheckBox shown = new JCheckBox(entry.getName(), groups.isEnabled(entry));
+		shown.setOpaque(false);
+		shown.setFocusPainted(false);
+		shown.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		shown.setFont(FontManager.getRunescapeSmallFont());
+		shown.setToolTipText("Untick to never show " + entry.getName());
+		shown.addActionListener(e -> groups.setEnabled(entry, shown.isSelected()));
+		row.add(shown, BorderLayout.CENTER);
 
 		final JButton move = small("Move");
 		move.addActionListener(e ->

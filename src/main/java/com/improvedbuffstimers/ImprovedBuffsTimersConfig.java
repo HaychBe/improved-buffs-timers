@@ -2,6 +2,7 @@ package com.improvedbuffstimers;
 
 import com.improvedbuffstimers.effect.BoostTracker;
 import java.awt.Color;
+import java.time.Instant;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
@@ -81,4 +82,34 @@ public interface ImprovedBuffsTimersConfig extends Config
 	{
 		return true;
 	}
+
+	@ConfigItem(
+		keyName = "tzhaarStartTime",
+		name = "",
+		description = "",
+		hidden = true
+	)
+	Instant tzhaarStartTime();
+
+	@ConfigItem(
+		keyName = "tzhaarStartTime",
+		name = "",
+		description = ""
+	)
+	void tzhaarStartTime(Instant tzhaarStartTime);
+
+	@ConfigItem(
+		keyName = "tzhaarLastTime",
+		name = "",
+		description = "",
+		hidden = true
+	)
+	Instant tzhaarLastTime();
+
+	@ConfigItem(
+		keyName = "tzhaarLastTime",
+		name = "",
+		description = ""
+	)
+	void tzhaarLastTime(Instant tzhaarLastTime);
 }

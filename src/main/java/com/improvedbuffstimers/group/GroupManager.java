@@ -1,6 +1,7 @@
 package com.improvedbuffstimers.group;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
 import com.improvedbuffstimers.ImprovedBuffsTimersConfig;
 import com.improvedbuffstimers.effect.ActiveEffect;
 import com.improvedbuffstimers.effect.CatalogEntry;
@@ -20,8 +21,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.plugins.Plugin;
@@ -34,6 +37,7 @@ import net.runelite.client.ui.overlay.OverlayManager;
 public class GroupManager
 {
 	private static final String GROUPS_KEY = "groups";
+	private static final String DISABLED_KEY = "disabledEffects";
 	private static final int SAMPLE_COUNT = 3;
 	private static final long SAMPLE_TOTAL_MILLIS = 10 * 60_000;
 
@@ -49,6 +53,7 @@ public class GroupManager
 	private final Map<String, List<ActiveEffect>> samples = new ConcurrentHashMap<>();
 
 	private volatile GroupModel model = GroupModel.defaults();
+	private volatile Set<String> disabled = Collections.emptySet();
 	private volatile boolean layoutMode;
 	private volatile long layoutModeSince;
 
@@ -73,10 +78,41 @@ public class GroupManager
 		final String json = configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, GROUPS_KEY);
 		model = GroupStore.fromJson(gson, json, this::legacyStyle);
 		feed.setShown((id, category) -> model.ownerOf(id, category).getStyle() != GroupStyle.HIDDEN);
+		disabled = loadDisabled();
+		feed.setDisabled(disabled);
 		for (EffectGroup group : model.getGroups())
 		{
 			addOverlay(group);
 		}
+	}
+
+	private Set<String> loadDisabled()
+	{
+		final String json = configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, DISABLED_KEY);
+		if (json != null && !json.isEmpty())
+		{
+			try
+			{
+				final String[] ids = gson.fromJson(json, String[].class);
+				if (ids != null)
+				{
+					final Set<String> set = new HashSet<>();
+					for (String id : ids)
+					{
+						if (id != null)
+						{
+							set.add(id);
+						}
+					}
+					return Collections.unmodifiableSet(set);
+				}
+			}
+			catch (JsonParseException e)
+			{
+				// Unreadable: treat everything as switched on
+			}
+		}
+		return Collections.emptySet();
 	}
 
 	public void stop()
@@ -170,6 +206,10 @@ public class GroupManager
 				{
 					break;
 				}
+				if (disabled.contains(entry.getId()))
+				{
+					continue;
+				}
 				final boolean boost = entry.getCategory() == EffectCategory.BOOST && entry.getIcon() != null;
 				// With potion timers combined into boosts, the first stand-in boost shows what
 				// that looks like (a boost held up by a timed potion); the rest are plain boosts.
@@ -191,7 +231,26 @@ public class GroupManager
 		samples.clear();
 	}
 
+	public boolean isEnabled(CatalogEntry entry)
+	{
+		return !disabled.contains(entry.getId());
+	}
+
 	// ---- changes from the side panel ----
+
+	/** Switches one effect on or off. A switched-off effect is never shown, in any group. */
+	public void setEnabled(CatalogEntry entry, boolean enabled)
+	{
+		final Set<String> next = new HashSet<>(disabled);
+		if (enabled ? next.remove(entry.getId()) : next.add(entry.getId()))
+		{
+			disabled = Collections.unmodifiableSet(next);
+			feed.setDisabled(disabled);
+			samples.clear();
+			configManager.setConfiguration(ImprovedBuffsTimersConfig.GROUP, DISABLED_KEY,
+				gson.toJson(next.stream().sorted().toArray(String[]::new)));
+		}
+	}
 
 	public void setLayoutMode(boolean on)
 	{

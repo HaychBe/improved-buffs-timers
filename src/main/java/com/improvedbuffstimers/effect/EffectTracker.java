@@ -1,5 +1,6 @@
 package com.improvedbuffstimers.effect;
 
+import java.awt.Color;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -25,6 +26,9 @@ public class EffectTracker
 		long totalMillis;
 		/** Ticks left as last reported by the game, or -1 for effects not driven by a game variable. */
 		int ticks = -1;
+		long startMillis;
+		String text;
+		Color textColor;
 	}
 
 	private final LongSupplier clock;
@@ -84,6 +88,44 @@ public class EffectTracker
 			entries.put(type, new Entry());
 			rebuild();
 		}
+	}
+
+	/**
+	 * Shows a number (stacks, damage and so on) for an effect with no countdown. A value of 0 removes it.
+	 *
+	 * @param showValue false to show the effect with no number, for on/off states
+	 * @param color     colour for the number, or null for the default
+	 */
+	public void setCount(EffectType type, int value, boolean showValue, Color color)
+	{
+		if (value == 0)
+		{
+			remove(type);
+			return;
+		}
+		final Entry e = new Entry();
+		e.text = showValue ? Integer.toString(value) : null;
+		e.textColor = color;
+		entries.put(type, e);
+		rebuild();
+	}
+
+	/** Shows time counting up from the given moment. */
+	public void startElapsed(EffectType type, long startMillis)
+	{
+		final Entry e = new Entry();
+		e.startMillis = startMillis;
+		entries.put(type, e);
+		rebuild();
+	}
+
+	/** Shows fixed text for an effect, such as a paused time. */
+	public void showText(EffectType type, String text)
+	{
+		final Entry e = new Entry();
+		e.text = text;
+		entries.put(type, e);
+		rebuild();
 	}
 
 	/** Updates an effect whose remaining time comes from a game variable; removed when the value is 0. */
@@ -174,7 +216,7 @@ public class EffectTracker
 			final EffectType type = me.getKey();
 			final Entry e = me.getValue();
 			list.add(new ActiveEffect(type.id(), type.getDisplayName(), type.getCategory(), type.getIcon(),
-				e.endMillis, e.totalMillis, null, null));
+				e.endMillis, e.totalMillis, e.text, e.textColor, e.startMillis));
 		}
 		active = Collections.unmodifiableList(list);
 	}

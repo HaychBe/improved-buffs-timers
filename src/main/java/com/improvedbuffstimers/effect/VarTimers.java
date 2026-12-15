@@ -28,10 +28,13 @@
 package com.improvedbuffstimers.effect;
 
 import static com.improvedbuffstimers.effect.EffectType.*;
+import java.awt.Color;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.function.IntUnaryOperator;
 import net.runelite.api.Client;
+import net.runelite.api.Player;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 
@@ -48,6 +51,8 @@ public class VarTimers
 	private static final int OVERLOAD_TICK_LENGTH = 25;
 	private static final int ANTIFIRE_TICK_LENGTH = 30;
 	private static final int SUPERANTIFIRE_TICK_LENGTH = 20;
+	private static final int ECLIPSE_MOON_REGION_ID = 6038;
+	private static final int CURSE_OF_THE_MOONS_WARNING = 18;
 
 	/** Variables read back when the plugin starts mid-session. Single potions come before their combined versions. */
 	private static final int[] REPLAY_VARBITS = {
@@ -70,6 +75,21 @@ public class VarTimers
 		VarbitID.DIVINEBASTION_POTION_TIME,
 		VarbitID.DIVINEBATTLEMAGE_POTION_TIME,
 		VarbitID.MOONLIGHT_POTION_TIME,
+		VarbitID.DRAGONFIRE_SHIELD_RECHARGE,
+		VarbitID.TOA_MIDRAIDLOOT_STATS_TIMER,
+		VarbitID.STATRENEWAL_POTION_TIMER,
+		VarbitID.II_AFFINITY_TIME_LEFT,
+		VarbitID.GODWARS_ALTAR_DELAY,
+		VarbitID.WGS_SMOULDERING_HEART_TIMER,
+		VarbitID.WGS_SMOULDERING_GLAND_TIMER,
+		VarbitID.GOADING_POTION_TIMER,
+		VarbitID.PRAYER_REGENERATION_POTION_TIMER,
+		VarbitID.RAT_BOSS_FOOD_PILE_PLAYER_EAT_DELAY,
+		VarbitID.SURGE_POTION_TIMER,
+		VarbitID.WGS_STONE_OF_JAS_BOOST,
+		VarbitID.PLAYER_OWN_BURN_DAMAGE_TOTAL,
+		VarbitID.PLAYER_OWN_BURN_DAMAGE_HITSPLAT_SIZE,
+		VarbitID.PMOON_BOSS_CONDITION,
 	};
 
 	private static final int[] REPLAY_VARPS = {
@@ -84,6 +104,7 @@ public class VarTimers
 	private int nextOverloadRefreshTick;
 	private int nextAntifireTick;
 	private int nextSuperAntifireTick;
+	private int lastDeathChargeVarb;
 
 	public VarTimers(Client client, EffectTracker tracker)
 	{
@@ -97,6 +118,13 @@ public class VarTimers
 		nextOverloadRefreshTick = 0;
 		nextAntifireTick = 0;
 		nextSuperAntifireTick = 0;
+		lastDeathChargeVarb = 0;
+	}
+
+	/** The Colosseum's doom variable is not cleared when leaving, so clear it whenever the scene reloads. */
+	public void onLoading()
+	{
+		tracker.remove(COLOSSEUM_DOOM);
 	}
 
 	/**
@@ -144,6 +172,7 @@ public class VarTimers
 		{
 			onVarbit(varbitId, value);
 			onDivineVarbit(varbitId, value);
+			onOtherVarbit(varbitId, value);
 		}
 		if (varpId != NONE)
 		{
@@ -194,6 +223,7 @@ public class VarTimers
 		{
 			case VarbitID.RAIDS_CLIENT_INDUNGEON:
 				tracker.remove(OVERLOAD_RAID);
+				tracker.remove(PRAYER_ENHANCE);
 				break;
 			case VarbitID.VENGEANCE_TIMELIMIT:
 				if (value == 1)
@@ -357,6 +387,142 @@ public class VarTimers
 				tracker.updateVar(MOONLIGHT_POTION, moonlightValue, IntUnaryOperator.identity());
 				break;
 			}
+		}
+	}
+
+	/** Spell cooldowns, Arceuus spells, raid supplies, and stack counters. */
+	private void onOtherVarbit(int varbitId, int value)
+	{
+		switch (varbitId)
+		{
+			case VarbitID.LUNAR_SPELLBOOK_CHANGE:
+				fixed(SPELLBOOK_SWAP, value);
+				break;
+			case VarbitID.HEAL_GROUP_TIMELIMIT:
+				fixed(HEAL_GROUP, value);
+				break;
+			case VarbitID.ARCEUUS_DEATH_CHARGE_COOLDOWN:
+				fixed(DEATH_CHARGE_COOLDOWN, value);
+				break;
+			case VarbitID.ARCEUUS_CORRUPTION_COOLDOWN:
+				fixed(CORRUPTION_COOLDOWN, value);
+				break;
+			case VarbitID.ARCEUUS_RESURRECTION_COOLDOWN:
+				fixed(RESURRECT_THRALL_COOLDOWN, value);
+				break;
+			case VarbitID.ARCEUUS_SHADOW_VEIL_COOLDOWN:
+				fixed(SHADOW_VEIL_COOLDOWN, value);
+				break;
+			case VarbitID.ARCEUUS_WARD_COOLDOWN:
+				fixed(WARD_OF_ARCEUUS_COOLDOWN, value);
+				break;
+			case VarbitID.ARCEUUS_DEATH_CHARGE_ACTIVE:
+				// 2 means a fresh cast; 1 only starts the timer when coming from 0
+				if (value == 2 || (value == 1 && lastDeathChargeVarb == 0))
+				{
+					tracker.start(DEATH_CHARGE);
+				}
+				else if (value == 0)
+				{
+					tracker.remove(DEATH_CHARGE);
+				}
+				lastDeathChargeVarb = value;
+				break;
+			case VarbitID.ARCEUUS_RESURRECTION_ACTIVE:
+				if (value == 0)
+				{
+					tracker.remove(RESURRECT_THRALL);
+				}
+				break;
+			case VarbitID.ARCEUUS_SHADOW_VEIL_ACTIVE:
+				if (value == 0)
+				{
+					tracker.remove(SHADOW_VEIL);
+				}
+				break;
+			case VarbitID.DRAGONFIRE_SHIELD_RECHARGE:
+				tracker.updateVar(DRAGON_FIRE_SHIELD, value, i -> i * 8);
+				break;
+			case VarbitID.TOA_MIDRAIDLOOT_STATS_TIMER:
+				tracker.updateVar(SMELLING_SALTS, value, i -> i * 25);
+				break;
+			case VarbitID.STATRENEWAL_POTION_TIMER:
+				tracker.updateVar(MENAPHITE_REMEDY, value, i -> i * 25);
+				break;
+			case VarbitID.TOA_MIDRAIDLOOT_ENERGY_ACTIVE:
+				if (value == 0)
+				{
+					tracker.remove(LIQUID_ADRENALINE);
+				}
+				break;
+			case VarbitID.II_AFFINITY_TIME_LEFT:
+				tracker.updateVar(FARMERS_AFFINITY, value, i -> i * 20);
+				break;
+			case VarbitID.GODWARS_ALTAR_DELAY:
+				tracker.updateVar(GOD_WARS_ALTAR, value, i -> i * 100);
+				break;
+			case VarbitID.WGS_SMOULDERING_HEART_TIMER:
+				tracker.updateVar(SMOULDERING_HEART, value, i -> i * 25);
+				break;
+			case VarbitID.WGS_SMOULDERING_GLAND_TIMER:
+				tracker.updateVar(SMOULDERING_GLAND, value, i -> i * 4);
+				break;
+			case VarbitID.GOADING_POTION_TIMER:
+				tracker.updateVar(GOADING, value, i -> i * 6);
+				break;
+			case VarbitID.PRAYER_REGENERATION_POTION_TIMER:
+				tracker.updateVar(PRAYER_REGENERATION, value, i -> i * 12);
+				break;
+			case VarbitID.RAT_BOSS_FOOD_PILE_PLAYER_EAT_DELAY:
+				tracker.updateVar(SCURRIUS_FOOD_PILE, value, i -> i * 100);
+				break;
+			case VarbitID.SURGE_POTION_TIMER:
+				tracker.updateVar(SURGE_POTION, value, i -> i * 10);
+				break;
+			case VarbitID.PMOON_BOSS_CONDITION:
+			{
+				// One variable serves both moons; which one it is depends on where the player is
+				final Player player = client.getLocalPlayer();
+				if (player == null)
+				{
+					break;
+				}
+				final int region = WorldPoint.fromLocal(client, player.getLocalLocation()).getRegionID();
+				if (region == ECLIPSE_MOON_REGION_ID)
+				{
+					tracker.setCount(CURSE_OF_THE_MOONS_ECLIPSE, value, true, null);
+				}
+				else
+				{
+					tracker.setCount(CURSE_OF_THE_MOONS_BLUE, value, true, value >= CURSE_OF_THE_MOONS_WARNING ? Color.RED : null);
+				}
+				break;
+			}
+			case VarbitID.COLOSSEUM_DOOM_STACKS_CLIENT:
+				tracker.setCount(COLOSSEUM_DOOM, value, true, null);
+				break;
+			case VarbitID.WGS_STONE_OF_JAS_BOOST:
+				tracker.setCount(STONE_OF_JAS_EMPOWERMENT, value, false, null);
+				break;
+			case VarbitID.PLAYER_OWN_BURN_DAMAGE_TOTAL:
+				tracker.setCount(BURN_DAMAGE_ACCUMULATED, value, true, null);
+				break;
+			case VarbitID.PLAYER_OWN_BURN_DAMAGE_HITSPLAT_SIZE:
+				tracker.setCount(BURN_DAMAGE_NEXT_HIT, value, true, null);
+				break;
+		}
+	}
+
+	/** A fixed-length timer that the game switches on (1) and off (0). */
+	private void fixed(EffectType type, int value)
+	{
+		if (value == 1)
+		{
+			tracker.start(type);
+		}
+		else
+		{
+			tracker.remove(type);
 		}
 	}
 

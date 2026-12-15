@@ -3,11 +3,13 @@ package com.improvedbuffstimers;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
 import com.improvedbuffstimers.effect.BoostTracker;
+import com.improvedbuffstimers.effect.ChatTimers;
 import com.improvedbuffstimers.effect.EffectFeed;
 import com.improvedbuffstimers.effect.EffectTracker;
 import com.improvedbuffstimers.effect.EffectType;
 import com.improvedbuffstimers.effect.FreezeTimers;
 import com.improvedbuffstimers.effect.IconCache;
+import com.improvedbuffstimers.effect.TzhaarTimer;
 import com.improvedbuffstimers.effect.VarTimers;
 import com.improvedbuffstimers.group.GroupManager;
 import com.improvedbuffstimers.overlay.RenderOptions;
@@ -25,6 +27,10 @@ import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.GraphicChanged;
+import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.NpcChanged;
+import net.runelite.api.events.NpcDespawned;
+import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.client.callback.ClientThread;
@@ -86,6 +92,8 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	private VarTimers varTimers;
 	private BoostTracker boosts;
 	private FreezeTimers freezes;
+	private ChatTimers chatTimers;
+	private TzhaarTimer tzhaar;
 	private EffectFeed feed;
 	private GroupManager groups;
 	private ConfigPanel panel;
@@ -97,6 +105,8 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		effects = new EffectTracker();
 		varTimers = new VarTimers(client, effects);
 		freezes = new FreezeTimers(client, effects);
+		chatTimers = new ChatTimers(client, effects);
+		tzhaar = new TzhaarTimer(client, effects, config);
 		boosts = new BoostTracker(client);
 		feed = new EffectFeed(effects, boosts);
 		groups = new GroupManager(this, overlayManager, configManager, gson, feed, iconCache, options, this::openPanel);
@@ -161,6 +171,12 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event)
 	{
+		tzhaar.onGameStateChanged(event.getGameState());
+		if (event.getGameState() == GameState.LOADING)
+		{
+			varTimers.onLoading();
+		}
+
 		switch (event.getGameState())
 		{
 			case LOGIN_SCREEN:
@@ -183,7 +199,33 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		if (event.getType() == ChatMessageType.SPAM || event.getType() == ChatMessageType.GAMEMESSAGE)
 		{
 			freezes.onGameMessage(event.getMessage());
+			chatTimers.onGameMessage(event.getMessage());
+			tzhaar.onGameMessage(event.getMessage());
 		}
+	}
+
+	@Subscribe
+	public void onItemContainerChanged(ItemContainerChanged event)
+	{
+		chatTimers.onItemContainerChanged(event.getContainerId(), event.getItemContainer());
+	}
+
+	@Subscribe
+	public void onNpcSpawned(NpcSpawned event)
+	{
+		chatTimers.onNpcSpawnedOrChanged(event.getNpc());
+	}
+
+	@Subscribe
+	public void onNpcChanged(NpcChanged event)
+	{
+		chatTimers.onNpcSpawnedOrChanged(event.getNpc());
+	}
+
+	@Subscribe
+	public void onNpcDespawned(NpcDespawned event)
+	{
+		chatTimers.onNpcDespawned(event.getNpc());
 	}
 
 	@Subscribe

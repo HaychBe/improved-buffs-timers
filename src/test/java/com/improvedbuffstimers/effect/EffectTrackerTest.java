@@ -136,4 +136,52 @@ public class EffectTrackerTest
 		assertEquals(1, before.size());
 		assertTrue(tracker.getActive().isEmpty());
 	}
+
+	@Test
+	public void counterShowsANumberAndNoCountdown()
+	{
+		tracker.setCount(EffectType.COLOSSEUM_DOOM, 3, true, null);
+
+		final ActiveEffect e = only();
+		assertEquals("3", e.getText());
+		assertFalse(e.isTimed());
+
+		// Counters have no end time, so they are never pruned
+		now += 3_600_000;
+		tracker.pruneExpired();
+		assertEquals(1, tracker.getActive().size());
+
+		tracker.setCount(EffectType.COLOSSEUM_DOOM, 0, true, null);
+		assertTrue(tracker.getActive().isEmpty());
+	}
+
+	@Test
+	public void onOffCounterHasNoNumber()
+	{
+		tracker.setCount(EffectType.STONE_OF_JAS_EMPOWERMENT, 1, false, null);
+		assertEquals(null, only().getText());
+	}
+
+	@Test
+	public void elapsedTimerCountsUp()
+	{
+		tracker.startElapsed(EffectType.FIGHT_CAVES, now - 65_000);
+
+		final ActiveEffect e = only();
+		assertTrue(e.isCountingUp());
+		assertFalse(e.isTimed());
+		assertEquals(now - 65_000, e.getStartMillis());
+		assertTrue(e.isVisible(now + 3_600_000));
+	}
+
+	@Test
+	public void fixedTextReplacesAnElapsedTimer()
+	{
+		tracker.startElapsed(EffectType.INFERNO, now - 65_000);
+		tracker.showText(EffectType.INFERNO, "1:05");
+
+		final ActiveEffect e = only();
+		assertEquals("1:05", e.getText());
+		assertFalse(e.isCountingUp());
+	}
 }

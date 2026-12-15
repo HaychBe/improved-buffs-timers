@@ -36,7 +36,18 @@ final class Draw
 		{
 			return e.getText();
 		}
-		return e.isTimed() ? TimeFormat.format(e.remainingMillis(now)) : "";
+		final String time = time(e, now);
+		return time != null ? time : "";
+	}
+
+	/** Time left for a countdown, time so far for a count-up, or null when the effect has neither. */
+	private static String time(ActiveEffect e, long now)
+	{
+		if (e.isTimed())
+		{
+			return TimeFormat.format(e.remainingMillis(now));
+		}
+		return e.isCountingUp() ? TimeFormat.format(now - e.getStartMillis()) : null;
 	}
 
 	static Color valueColor(ActiveEffect e, RenderOptions options, long now)
@@ -65,14 +76,15 @@ final class Draw
 	static int fullValueWidth(FontMetrics fm, ActiveEffect e, long now)
 	{
 		final String text = e.getText();
+		final String time = time(e, now);
 		if (text == null)
 		{
-			return e.isTimed() ? fm.stringWidth(TimeFormat.format(e.remainingMillis(now))) : 0;
+			return time != null ? fm.stringWidth(time) : 0;
 		}
 		int width = fm.stringWidth(text);
-		if (e.isTimed())
+		if (time != null)
 		{
-			width += PART_GAP + fm.stringWidth(TimeFormat.format(e.remainingMillis(now)));
+			width += PART_GAP + fm.stringWidth(time);
 		}
 		return width;
 	}
@@ -86,9 +98,10 @@ final class Draw
 			text(g, text, x, baseline, e.getTextColor() != null ? e.getTextColor() : options.timeColor);
 			x += fm.stringWidth(text) + PART_GAP;
 		}
-		if (e.isTimed())
+		final String time = time(e, now);
+		if (time != null)
 		{
-			text(g, TimeFormat.format(e.remainingMillis(now)), x, baseline, timeColor(e, options, now));
+			text(g, time, x, baseline, timeColor(e, options, now));
 		}
 	}
 

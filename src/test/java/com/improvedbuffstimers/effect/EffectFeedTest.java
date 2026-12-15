@@ -2,6 +2,7 @@ package com.improvedbuffstimers.effect;
 
 import java.awt.Color;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -133,5 +134,29 @@ public class EffectFeedTest
 			Arrays.asList(boost("DEFENCE", 20), boost("RANGED", 12)), true);
 
 		assertEquals(100_000, find(out, "BOOST_DEFENCE").getEndMillis());
+	}
+
+	@Test
+	public void switchedOffEffectsAreDropped()
+	{
+		final List<ActiveEffect> timers = Arrays.asList(timer(EffectType.STAMINA, 9_000), timer(EffectType.ANTIFIRE, 9_000));
+
+		final List<ActiveEffect> out = EffectFeed.without(timers, Collections.singleton("STAMINA"));
+
+		assertEquals(1, out.size());
+		assertEquals("ANTIFIRE", out.get(0).getId());
+		assertEquals(timers, EffectFeed.without(timers, Collections.emptySet()));
+	}
+
+	@Test
+	public void switchedOffPotionDoesNotPutItsTimerOnTheStat()
+	{
+		final List<ActiveEffect> timers = EffectFeed.without(
+			Arrays.asList(timer(EffectType.DIVINE_RANGING, 234_000)), Collections.singleton("DIVINE_RANGING"));
+
+		final List<ActiveEffect> out = merge(timers, Arrays.asList(boost("RANGED", 12), nextDrain()), true);
+
+		assertFalse(find(out, "BOOST_RANGED").isTimed());
+		assertNotNull(find(out, BoostTracker.NEXT_DRAIN_ID));
 	}
 }
