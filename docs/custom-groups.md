@@ -9,7 +9,7 @@ Use a group of your own when you want some effects somewhere else on screen, or 
 3. Click the three dots beside the effect and choose **Move to** followed by your new group's name.
 4. Turn on **Layout mode** and drag the new group into place.
 
-![The three-dot menu beside an effect, showing the Move to options](images/move-effect.png)
+![The three-dot menu beside an effect, with the Move to options at the top](images/alert-menu.png)
 
 To find an effect quickly, type part of its name in the search box at the top of the panel.
 

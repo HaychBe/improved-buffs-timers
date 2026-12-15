@@ -2,7 +2,7 @@
 
 Each group has its own look, set on its card in the side panel. Turn on **Layout mode** first so you can see the changes as you make them.
 
-![A group card open in the side panel, showing Style, Order, Grows and Icons per row](images/group-card.png)
+![A group card open in the side panel, showing Style, Order, Grows and Per row](images/group-card.png)
 
 ## Style
 
@@ -28,7 +28,7 @@ Which way the group extends as effects are added. The opposite corner stays wher
 
 Use this to stop a group covering something. A group sitting just above your inventory should grow **up**; one against the right edge of the screen should grow **left**.
 
-## Icons per row
+## Per row
 
 For the icon grid and compact styles: how many effects sit side by side before a new row starts.
 
