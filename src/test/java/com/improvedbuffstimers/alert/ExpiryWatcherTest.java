@@ -70,4 +70,27 @@ public class ExpiryWatcherTest
 		assertTrue(check(0, counter).isEmpty());
 		assertTrue(check(1_000_000, counter).isEmpty());
 	}
+
+	@Test
+	public void aTimerThatRanOutWhileLoggedOutDoesNotFireLate()
+	{
+		final ActiveEffect stamina = timer("stamina", 100_000);
+		check(0, stamina);
+
+		// Logged out, then back in after it ended
+		watcher.reset();
+
+		assertTrue(check(150_000, stamina).isEmpty());
+	}
+
+	@Test
+	public void aTimerStillRunningAfterLoggingBackInFiresAsNormal()
+	{
+		final ActiveEffect stamina = timer("stamina", 100_000);
+		check(0, stamina);
+		watcher.reset();
+
+		assertTrue(check(50_000, stamina).isEmpty());
+		assertEquals(1, check(95_000, stamina).size());
+	}
 }

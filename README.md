@@ -7,26 +7,31 @@ It tracks everything the built-in Timers & Buffs plugin does, plus the stat boos
 ## Features
 
 - **Four styles**: text list, bars, icon grid with a cooldown sweep, and a compact style with no background.
-- **Groups**: effects are split into Buffs, Combat, Cooldowns and Stat boosts. Each group is its own overlay with its own style, sort order and position. Make your own groups, move effects between them, or pop a single effect out to place it on its own.
-- **Layout mode**: shows every group with stand-in effects so you can drag them into place without having anything active.
+- **Groups**: effects are split into Buffs, Combat, Cooldowns and Stat boosts. Each group is its own overlay with its own style, sort order, position and growth direction. Make your own groups, move effects between them, or pop a single effect out to place it on its own.
+- **Layout mode**: shows every group with stand-in effects so you can drag them into place without having anything active. You choose how many stand-ins to show, and **Test expiry** counts them down so you can see warnings and alerts without waiting for a real timer.
 - **Combined potion timers**: a timed potion's time left can be shown on the stats it boosts ("Ranged +12 3:54") instead of as a separate timer.
 - **Per-effect on/off**: untick any effect you never want to see.
 - **Expiry warning**: timers change colour, and optionally flash, when they are about to run out.
+- **Alerts per effect**: have any timer send a RuneLite notification, play a sound of your choice, or flash its line in a colour you pick when it is about to run out.
+- **Growth direction**: each group can grow down, up, left or right, so it stays put against whichever edge of the screen you place it.
 
 ## Using it
 
-1. Open the side panel with the gold clock icon, or Shift-right-click any of the plugin's overlays and choose **Open panel**.
+1. Open the side panel with the potion icon, or Shift-right-click any of the plugin's overlays and choose **Open panel**.
 2. Turn on **Layout mode**, then hold Alt and drag each group where you want it.
-3. Pick a style and sort order for each group. Open a group's effect list to move effects or switch them off.
+3. Pick a style, sort order and growth direction for each group. Open a group's effect list to switch effects off.
+4. Click the three dots beside an effect to move it to another group, pop it out on its own, or set its alerts.
+5. Still in layout mode, click **Test expiry** to see how your warnings and alerts look and sound.
 
-Colours, sizes, the expiry warning and stat boost options are in the plugin's settings.
+Colours, sizes, font, the expiry warning, alert sound volume and stat boost options are in the plugin's settings. Alerts go off when a timer drops under the **Warn when under** time.
 
 If the built-in **Timers & Buffs** plugin is also on, you will see everything twice. Turn it off in the plugin list; this plugin cannot do that for you.
 
 ## Notes
 
 - Only your own freeze timers are shown, never an opponent's.
-- Groups and switched-off effects are saved per RuneLite profile.
+- Groups, switched-off effects and alerts are saved per RuneLite profile.
+- Notifications follow your RuneLite notification settings. Alert sounds are the game's own sound effects, played at the plugin's volume setting, and only while you are logged in.
 
 ## Future improvements
 

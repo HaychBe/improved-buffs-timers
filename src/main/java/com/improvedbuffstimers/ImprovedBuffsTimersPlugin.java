@@ -143,6 +143,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		alerts = new AlertStore(configManager, gson);
 		alerts.load();
 		expiryWatcher.reset();
+		sampleWatcher.reset();
 		groups = new GroupManager(this, overlayManager, configManager, gson, feed, iconCache, options, this::openPanel);
 		groups.setSampleFirst(id -> alerts.get(id).isAny());
 		applyConfig();
@@ -220,6 +221,10 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 			case HOPPING:
 				effects.remove(EffectType.TELEBLOCK);
 				boosts.resetTimers();
+				// Time keeps passing while logged out, so a timer may have run out unseen.
+				// Without this its alert would go off, late, on the first tick back in.
+				expiryWatcher.reset();
+				sampleWatcher.reset();
 				break;
 		}
 	}
