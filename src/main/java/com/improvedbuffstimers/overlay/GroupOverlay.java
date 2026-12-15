@@ -17,6 +17,8 @@ import java.util.Map;
 import net.runelite.api.MenuAction;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.ui.overlay.Overlay;
+import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.ui.overlay.OverlayMenuEntry;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
@@ -54,6 +56,8 @@ public class GroupOverlay extends Overlay
 		setPriority(PRIORITY_MED);
 		// Shown when the overlay is Shift-right-clicked in the game
 		addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Open panel", "Improved Buffs & Timers", e -> openPanel.run());
+		// RuneLite opens the plugin's settings when this standard entry is clicked
+		getMenuEntries().add(new OverlayMenuEntry(MenuAction.RUNELITE_OVERLAY_CONFIG, OverlayManager.OPTION_CONFIGURE, "Improved Buffs & Timers"));
 	}
 
 	/** RuneLite saves each overlay's position under this name, so it must stay the same between sessions. */

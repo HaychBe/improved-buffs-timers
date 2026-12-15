@@ -45,8 +45,11 @@ public class ConfigPanel extends PluginPanel
 	private final JPanel content = new JPanel();
 	private final Set<String> expanded = new HashSet<>();
 
-	public ConfigPanel(GroupManager groups, BooleanSupplier coreTimersEnabled)
+	private final Runnable openSettings;
+
+	public ConfigPanel(GroupManager groups, BooleanSupplier coreTimersEnabled, Runnable openSettings)
 	{
+		this.openSettings = openSettings;
 		this.groups = groups;
 		this.coreTimersEnabled = coreTimersEnabled;
 
@@ -78,6 +81,12 @@ public class ConfigPanel extends PluginPanel
 			addRow(note);
 			gap(6);
 		}
+
+		final JButton settings = new JButton("Open settings");
+		settings.setToolTipText("Colours, sizes, font, expiry warning and stat boost options");
+		settings.setFocusPainted(false);
+		settings.addActionListener(e -> openSettings.run());
+		addRow(settings);
 
 		final JToggleButton layout = new JToggleButton("Layout mode", groups.isLayoutMode());
 		layout.setToolTipText("Show every group with its name, even when nothing is active, so you can Alt-drag each one into place");

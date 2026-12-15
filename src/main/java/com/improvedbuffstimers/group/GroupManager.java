@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.annotation.Nullable;
 import java.util.concurrent.ConcurrentHashMap;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.plugins.Plugin;
@@ -163,6 +164,14 @@ public class GroupManager
 	}
 
 	// ---- read side (overlays, panel) ----
+
+	/** Any one of the plugin's overlays, or null before the groups have been loaded. */
+	@Nullable
+	public GroupOverlay anyOverlay()
+	{
+		final EffectGroup first = model.getGroups().isEmpty() ? null : model.getGroups().get(0);
+		return first != null ? overlays.get(first.getId()) : null;
+	}
 
 	public List<EffectGroup> getGroups()
 	{

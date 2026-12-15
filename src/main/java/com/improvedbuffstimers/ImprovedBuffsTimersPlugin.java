@@ -35,6 +35,11 @@ import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
+import com.improvedbuffstimers.overlay.GroupOverlay;
+import net.runelite.api.MenuAction;
+import net.runelite.client.ui.overlay.OverlayMenuEntry;
+import net.runelite.client.events.OverlayMenuClicked;
+import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
@@ -87,6 +92,9 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	private ClientToolbar clientToolbar;
 
 	@Inject
+	private EventBus eventBus;
+
+	@Inject
 	private PluginManager pluginManager;
 
 	private final RenderOptions options = new RenderOptions();
@@ -115,7 +123,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		applyConfig();
 		groups.start();
 
-		panel = new ConfigPanel(groups, this::isCoreTimersEnabled);
+		panel = new ConfigPanel(groups, this::isCoreTimersEnabled, this::openSettings);
 		navButton = NavigationButton.builder()
 			.tooltip("Improved Buffs & Timers")
 			.icon(Icons.panelIcon())
@@ -242,6 +250,13 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	@Subscribe
 	public void onConfigChanged(ConfigChanged event)
 	{
+		if (ImprovedBuffsTimersConfig.GROUP.equals(event.getGroup()) && ImprovedBuffsTimersConfig.OPEN_PANEL_KEY.equals(event.getKey()))
+		{
+			// The settings screen has no buttons, so a tick box stands in for one: any click opens the panel
+			openPanel();
+			return;
+		}
+
 		if (ImprovedBuffsTimersConfig.GROUP.equals(event.getGroup()) || RuneLiteConfig.GROUP_NAME.equals(event.getGroup()))
 		{
 			applyConfig();
@@ -269,6 +284,18 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		groups.stop();
 		groups.start();
 		refreshPanel();
+	}
+
+	/** Opens the plugin's settings, the same way RuneLite does for an overlay's Configure option. */
+	private void openSettings()
+	{
+		final GroupOverlay overlay = groups != null ? groups.anyOverlay() : null;
+		if (overlay != null)
+		{
+			eventBus.post(new OverlayMenuClicked(
+				new OverlayMenuEntry(MenuAction.RUNELITE_OVERLAY_CONFIG, OverlayManager.OPTION_CONFIGURE, "Improved Buffs & Timers"),
+				overlay));
+		}
 	}
 
 	private void openPanel()

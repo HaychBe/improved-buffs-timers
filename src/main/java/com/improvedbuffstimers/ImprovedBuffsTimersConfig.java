@@ -14,6 +14,19 @@ import net.runelite.client.config.Units;
 public interface ImprovedBuffsTimersConfig extends Config
 {
 	String GROUP = "improved-buffs-timers";
+	String OPEN_PANEL_KEY = "openSidePanel";
+
+	@ConfigItem(
+		keyName = OPEN_PANEL_KEY,
+		name = "Open side panel",
+		description = "Click to open the side panel, where groups, styles and individual effects are set up."
+			+ " It works as a button: it does not matter whether the box ends up ticked.",
+		position = 0
+	)
+	default boolean openSidePanel()
+	{
+		return false;
+	}
 
 	@ConfigItem(
 		keyName = "showIcons",
