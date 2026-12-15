@@ -29,7 +29,7 @@ public interface ImprovedBuffsTimersConfig extends Config
 	@ConfigItem(
 		keyName = "nameColor",
 		name = "Name colour",
-		description = "Colour of timer and boost names",
+		description = "Colour of timer and boost names. Has no effect where names are not shown: the icon grid style, and the compact style with icons on.",
 		position = 2
 	)
 	default Color nameColor()
