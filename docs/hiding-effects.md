@@ -7,8 +7,6 @@
 
 It is no longer shown anywhere, and its alerts stay quiet. Tick it again to bring it back.
 
-![A group's effect list with some effects unticked](images/hide-effects.png)
-
 ## Hide a whole group
 
 Set the group's **Style** to **Hidden**. Everything in it stops showing, but each effect remembers whether it was ticked, so switching the style back restores exactly what you had.

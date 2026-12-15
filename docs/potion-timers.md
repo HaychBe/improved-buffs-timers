@@ -24,7 +24,7 @@ Use this if you want potion timers together with your other buffs.
 
 If the Stat boosts group is hidden, the potion keeps its own timer either way, so you never lose sight of it.
 
-![The same divine potion shown combined and separate](images/potion-timers.png)
+![Stat boosts with a potion timer shown on the first stat](images/potion-timers.png)
 
 ## Other stat boost settings
 
