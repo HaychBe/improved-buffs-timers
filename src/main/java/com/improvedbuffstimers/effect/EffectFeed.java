@@ -45,6 +45,15 @@ public class EffectFeed
 		return ids;
 	}
 
+	private static final String[] NO_LINKS = new String[0];
+
+	/** Ids of the stat boost lines a timed potion is shown on when linking is on; empty for anything else. */
+	public static String[] linkedBoosts(String effectId)
+	{
+		final String[] ids = LINKS.get(effectId);
+		return ids != null ? ids.clone() : NO_LINKS;
+	}
+
 	private final EffectTracker effects;
 	private final BoostTracker boosts;
 

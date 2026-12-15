@@ -242,7 +242,12 @@ public class GroupManager
 
 	public boolean isEnabled(CatalogEntry entry)
 	{
-		return !disabled.contains(entry.getId());
+		return isEnabled(entry.getId());
+	}
+
+	public boolean isEnabled(String effectId)
+	{
+		return !disabled.contains(effectId);
 	}
 
 	// ---- changes from the side panel ----

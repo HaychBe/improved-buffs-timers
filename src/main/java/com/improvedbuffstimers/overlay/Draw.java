@@ -66,8 +66,37 @@ final class Draw
 		return e.isTimed() && e.remainingMillis(now) < options.warningMillis;
 	}
 
+	/** Smallest warning window for a line's own flash, so it still shows with the colour warning turned off. */
+	private static final long MIN_ALERT_MILLIS = 1000;
+
+	/**
+	 * The effect's own flash colour if it has one, is about to run out, and this is an "on"
+	 * beat of the flash; otherwise null.
+	 */
+	static Color flash(ActiveEffect e, RenderOptions options, long now)
+	{
+		if (!e.isTimed() || options.flashColors.isEmpty()
+			|| e.remainingMillis(now) >= Math.max(options.warningMillis, MIN_ALERT_MILLIS)
+			|| (now / FLASH_MILLIS) % 2 == 1)
+		{
+			return null;
+		}
+		return options.flashColors.get(e.getId());
+	}
+
+	static Color nameColor(ActiveEffect e, RenderOptions options, long now)
+	{
+		final Color flash = flash(e, options, now);
+		return flash != null ? flash : options.nameColor;
+	}
+
 	private static Color timeColor(ActiveEffect e, RenderOptions options, long now)
 	{
+		final Color flash = flash(e, options, now);
+		if (flash != null)
+		{
+			return flash;
+		}
 		if (!isExpiring(e, options, now))
 		{
 			return options.timeColor;

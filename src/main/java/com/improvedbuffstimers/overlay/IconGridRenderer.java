@@ -82,7 +82,8 @@ public class IconGridRenderer implements StyleRenderer
 				}
 			}
 
-			g.setColor(expiring ? options.warningColor : Draw.BOX_BORDER);
+			final Color flash = Draw.flash(e, options, now);
+			g.setColor(flash != null ? flash : expiring ? options.warningColor : Draw.BOX_BORDER);
 			g.drawRect(x, y, box - 1, box - 1);
 
 			final String value = Draw.value(e, now);

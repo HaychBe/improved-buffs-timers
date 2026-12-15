@@ -79,7 +79,7 @@ public class BarRenderer implements StyleRenderer
 			}
 
 			final int baseline = y + baselineOffset;
-			Draw.text(g, e.getName(), barX + TEXT_INSET, baseline, options.nameColor);
+			Draw.text(g, e.getName(), barX + TEXT_INSET, baseline, Draw.nameColor(e, options, now));
 
 			Draw.fullValue(g, fm, e, options, now, barX + barWidth - TEXT_INSET - Draw.fullValueWidth(fm, e, now), baseline);
 

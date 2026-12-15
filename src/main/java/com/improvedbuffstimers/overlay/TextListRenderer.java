@@ -106,7 +106,7 @@ public class TextListRenderer implements StyleRenderer
 			}
 
 			final int baseline = y + baselineOffset;
-			Draw.text(g, e.getName(), textX, baseline, options.nameColor);
+			Draw.text(g, e.getName(), textX, baseline, Draw.nameColor(e, options, now));
 
 			Draw.fullValue(g, fm, e, options, now, width - PADDING - Draw.fullValueWidth(fm, e, now), baseline);
 

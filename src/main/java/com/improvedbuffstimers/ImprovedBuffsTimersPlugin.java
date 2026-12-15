@@ -2,6 +2,10 @@ package com.improvedbuffstimers;
 
 import com.google.gson.Gson;
 import com.google.inject.Provides;
+import com.improvedbuffstimers.alert.AlertSettings;
+import com.improvedbuffstimers.alert.AlertStore;
+import com.improvedbuffstimers.alert.ExpiryWatcher;
+import com.improvedbuffstimers.effect.ActiveEffect;
 import com.improvedbuffstimers.effect.BoostTracker;
 import com.improvedbuffstimers.effect.ChatTimers;
 import com.improvedbuffstimers.effect.EffectFeed;
@@ -16,6 +20,7 @@ import com.improvedbuffstimers.overlay.RenderOptions;
 import com.improvedbuffstimers.ui.ConfigPanel;
 import com.improvedbuffstimers.ui.Icons;
 import java.awt.Color;
+import java.util.List;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
@@ -39,7 +44,10 @@ import com.improvedbuffstimers.overlay.GroupOverlay;
 import net.runelite.api.MenuAction;
 import net.runelite.client.ui.overlay.OverlayMenuEntry;
 import net.runelite.client.events.OverlayMenuClicked;
+import net.runelite.client.Notifier;
 import net.runelite.client.eventbus.EventBus;
+import net.runelite.client.ui.components.colorpicker.ColorPickerManager;
+import net.runelite.api.SoundEffectID;
 import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
@@ -63,6 +71,8 @@ import net.runelite.client.ui.overlay.components.ComponentConstants;
 public class ImprovedBuffsTimersPlugin extends Plugin
 {
 	private static final int MIN_TEXT_SIZE = 8;
+	/** Alerts still fire, in the last second, when the colour warning is set to 0. */
+	private static final long MIN_ALERT_MILLIS = 1000;
 
 	@Inject
 	private Client client;
@@ -95,6 +105,12 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	private EventBus eventBus;
 
 	@Inject
+	private Notifier notifier;
+
+	@Inject
+	private ColorPickerManager colorPickerManager;
+
+	@Inject
 	private PluginManager pluginManager;
 
 	private final RenderOptions options = new RenderOptions();
@@ -105,6 +121,8 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	private ChatTimers chatTimers;
 	private TzhaarTimer tzhaar;
 	private EffectFeed feed;
+	private AlertStore alerts;
+	private final ExpiryWatcher expiryWatcher = new ExpiryWatcher();
 	private GroupManager groups;
 	private ConfigPanel panel;
 	private NavigationButton navButton;
@@ -119,11 +137,14 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		tzhaar = new TzhaarTimer(client, effects, config);
 		boosts = new BoostTracker(client);
 		feed = new EffectFeed(effects, boosts);
+		alerts = new AlertStore(configManager, gson);
+		alerts.load();
+		expiryWatcher.reset();
 		groups = new GroupManager(this, overlayManager, configManager, gson, feed, iconCache, options, this::openPanel);
 		applyConfig();
 		groups.start();
 
-		panel = new ConfigPanel(groups, iconCache, this::isCoreTimersEnabled, this::openSettings);
+		panel = new ConfigPanel(groups, alerts, this::applyAlerts, colorPickerManager, iconCache, this::isCoreTimersEnabled, this::openSettings);
 		navButton = NavigationButton.builder()
 			.tooltip("Improved Buffs & Timers")
 			.icon(Icons.panelIcon())
@@ -173,6 +194,8 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
+		// Checked before expired timers are dropped, so one that ends exactly now still counts
+		fireAlerts();
 		effects.pruneExpired();
 		freezes.onGameTick();
 		boosts.onGameTick();
@@ -283,6 +306,8 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		// Groups are saved per profile
 		groups.stop();
 		groups.start();
+		alerts.load();
+		applyAlerts();
 		refreshPanel();
 	}
 
@@ -296,6 +321,36 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 				new OverlayMenuEntry(MenuAction.RUNELITE_OVERLAY_CONFIG, OverlayManager.OPTION_CONFIGURE, "Improved Buffs & Timers"),
 				overlay));
 		}
+	}
+
+	/** Runs the alerts for any timer that has just dropped under the warning time. Client thread only. */
+	private void fireAlerts()
+	{
+		final long threshold = Math.max(MIN_ALERT_MILLIS, config.warningSeconds() * 1000L);
+		final List<ActiveEffect> due = expiryWatcher.check(effects.getActive(), System.currentTimeMillis(), threshold);
+		for (int i = 0, n = due.size(); i < n; i++)
+		{
+			final ActiveEffect effect = due.get(i);
+			final AlertSettings settings = alerts.get(effect.getId());
+			if (!settings.isAny() || !groups.isEnabled(effect.getId()))
+			{
+				continue;
+			}
+			if (settings.isNotify())
+			{
+				notifier.notify(effect.getName() + " is about to run out");
+			}
+			if (settings.isSound())
+			{
+				client.playSoundEffect(SoundEffectID.TOWN_CRIER_BELL_DING);
+			}
+		}
+	}
+
+	/** Passes the per-effect flash colours to the overlays; call after alert settings change. */
+	private void applyAlerts()
+	{
+		options.flashColors = alerts.flashColors(config.linkBoostTimers());
 	}
 
 	private void openPanel()
@@ -351,6 +406,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		options.backgroundColor = background != null ? background : ComponentConstants.STANDARD_BACKGROUND_COLOR;
 		boosts.configure(config.boostsShown(), config.showNextBoostChange());
 		feed.setLinkBoosts(config.linkBoostTimers());
+		applyAlerts();
 		groups.settingsChanged();
 	}
 

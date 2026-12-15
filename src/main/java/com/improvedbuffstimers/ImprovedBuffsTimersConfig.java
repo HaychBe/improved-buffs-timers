@@ -55,7 +55,8 @@ public interface ImprovedBuffsTimersConfig extends Config
 	@ConfigItem(
 		keyName = "warningSeconds",
 		name = "Warn when under",
-		description = "Timers turn red when less than this much time is left. 0 turns the warning off.",
+		description = "Timers change colour when less than this much time is left; 0 turns that off."
+			+ " Alerts set on an effect in the side panel also go off at this point (in the last second if this is 0).",
 		position = 3
 	)
 	default int warningSeconds()

@@ -2,6 +2,8 @@ package com.improvedbuffstimers.overlay;
 
 import java.awt.Color;
 import java.awt.Font;
+import java.util.Collections;
+import java.util.Map;
 import net.runelite.client.ui.overlay.components.ComponentConstants;
 
 /**
@@ -16,6 +18,8 @@ public class RenderOptions
 	public volatile Color warningColor = new Color(255, 80, 60);
 	public volatile long warningMillis = 10_000;
 	public volatile boolean flashWarning;
+	/** Lines that flash in their own colour when about to run out, by effect id. Never changed in place. */
+	public volatile Map<String, Color> flashColors = Collections.emptyMap();
 	public volatile int iconSize = 36;
 	public volatile int barWidth = 150;
 	public volatile int barHeight = 18;

@@ -60,7 +60,7 @@ public class CompactRenderer implements StyleRenderer
 
 			if (!showIcons)
 			{
-				Draw.text(g, e.getName(), 0, baseline, options.nameColor);
+				Draw.text(g, e.getName(), 0, baseline, Draw.nameColor(e, options, now));
 			}
 			else if (e.getIcon() == null)
 			{

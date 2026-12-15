@@ -1,5 +1,7 @@
 package com.improvedbuffstimers.ui;
 
+import com.improvedbuffstimers.alert.AlertSettings;
+import com.improvedbuffstimers.alert.AlertStore;
 import com.improvedbuffstimers.effect.CatalogEntry;
 import com.improvedbuffstimers.effect.EffectCategory;
 import com.improvedbuffstimers.effect.IconCache;
@@ -34,6 +36,7 @@ import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -44,6 +47,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JSpinner;
 import javax.swing.JToggleButton;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -51,6 +55,8 @@ import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.components.IconTextField;
+import net.runelite.client.ui.components.colorpicker.ColorPickerManager;
+import net.runelite.client.ui.components.colorpicker.RuneliteColorPicker;
 
 /**
  * The side panel. The top holds layout mode, a shortcut to the settings screen and a search
@@ -70,6 +76,9 @@ public class ConfigPanel extends PluginPanel
 	private static final Color ACCENT_CUSTOM = ColorScheme.MEDIUM_GRAY_COLOR;
 
 	private final GroupManager groups;
+	private final AlertStore alerts;
+	private final Runnable alertsChanged;
+	private final ColorPickerManager colorPickerManager;
 	private final IconCache icons;
 	private final BooleanSupplier coreTimersEnabled;
 	private final Runnable openSettings;
@@ -83,9 +92,16 @@ public class ConfigPanel extends PluginPanel
 	/** Icons load in the background, so the list is painted once more shortly after it is built. */
 	private final Timer iconRepaint;
 
-	public ConfigPanel(GroupManager groups, IconCache icons, BooleanSupplier coreTimersEnabled, Runnable openSettings)
+	/**
+	 * @param alertsChanged run after an effect's alert settings change, so the overlays pick them up
+	 */
+	public ConfigPanel(GroupManager groups, AlertStore alerts, Runnable alertsChanged, ColorPickerManager colorPickerManager,
+		IconCache icons, BooleanSupplier coreTimersEnabled, Runnable openSettings)
 	{
 		this.groups = groups;
+		this.alerts = alerts;
+		this.alertsChanged = alertsChanged;
+		this.colorPickerManager = colorPickerManager;
 		this.icons = icons;
 		this.coreTimersEnabled = coreTimersEnabled;
 		this.openSettings = openSettings;
@@ -422,36 +438,89 @@ public class ConfigPanel extends PluginPanel
 		shown.addActionListener(e -> groups.setEnabled(entry, shown.isSelected()));
 		row.add(shown, BorderLayout.CENTER);
 
-		final JButton move = small("Move");
-		move.setToolTipText("Move to another group, or pop out on its own");
-		move.addActionListener(e ->
+		final boolean canAlert = AlertStore.supports(entry);
+		final JPanel right = new JPanel(new BorderLayout(3, 0));
+		right.setOpaque(false);
+		if (canAlert && alerts.get(entry.getId()).isAny())
 		{
-			final JPopupMenu menu = new JPopupMenu();
-			for (EffectGroup target : groups.getGroups())
-			{
-				if (target != current)
-				{
-					final JMenuItem item = new JMenuItem("To " + target.getName());
-					item.addActionListener(a ->
-					{
-						groups.move(entry, target);
-						rebuildList();
-					});
-					menu.add(item);
-				}
-			}
-			menu.addSeparator();
-			final JMenuItem popOut = new JMenuItem("Pop out on its own");
-			popOut.addActionListener(a ->
-			{
-				expanded.add(groups.popOut(entry).getId());
-				rebuildList();
-			});
-			menu.add(popOut);
-			menu.show(move, 0, move.getHeight());
-		});
-		row.add(move, BorderLayout.EAST);
+			right.add(new JLabel(new BellIcon()), BorderLayout.WEST);
+		}
+		final JButton more = iconButton(new DotsIcon());
+		more.setToolTipText(canAlert ? "Move this effect, or set an alert for when it is about to run out" : "Move this effect");
+		more.addActionListener(e -> effectMenu(entry, current, canAlert).show(more, 0, more.getHeight()));
+		right.add(more, BorderLayout.EAST);
+		row.add(right, BorderLayout.EAST);
 		return row;
+	}
+
+	private JPopupMenu effectMenu(CatalogEntry entry, EffectGroup current, boolean canAlert)
+	{
+		final JPopupMenu menu = new JPopupMenu();
+		for (EffectGroup target : groups.getGroups())
+		{
+			if (target != current)
+			{
+				final JMenuItem item = new JMenuItem("Move to " + target.getName());
+				item.addActionListener(a ->
+				{
+					groups.move(entry, target);
+					rebuildList();
+				});
+				menu.add(item);
+			}
+		}
+		final JMenuItem popOut = new JMenuItem("Pop out on its own");
+		popOut.addActionListener(a ->
+		{
+			expanded.add(groups.popOut(entry).getId());
+			rebuildList();
+		});
+		menu.add(popOut);
+
+		if (!canAlert)
+		{
+			return menu;
+		}
+
+		menu.addSeparator();
+		final JMenuItem heading = new JMenuItem("When about to run out:");
+		heading.setEnabled(false);
+		menu.add(heading);
+
+		final AlertSettings settings = alerts.get(entry.getId());
+		final JCheckBoxMenuItem notify = new JCheckBoxMenuItem("Send a notification", settings.isNotify());
+		notify.setToolTipText("Uses your RuneLite notification settings");
+		notify.addActionListener(a -> setAlert(entry, settings.withNotify(notify.isSelected())));
+		menu.add(notify);
+
+		final JCheckBoxMenuItem sound = new JCheckBoxMenuItem("Play a sound", settings.isSound());
+		sound.setToolTipText("A bell, played through the game's sound effects");
+		sound.addActionListener(a -> setAlert(entry, settings.withSound(sound.isSelected())));
+		menu.add(sound);
+
+		final JCheckBoxMenuItem flash = new JCheckBoxMenuItem("Flash its line", settings.isFlash());
+		flash.addActionListener(a -> setAlert(entry, settings.withFlash(flash.isSelected())));
+		menu.add(flash);
+
+		final JMenuItem colour = new JMenuItem("Flash colour...", new SwatchIcon(settings.flashColor()));
+		colour.addActionListener(a ->
+		{
+			final RuneliteColorPicker picker = colorPickerManager.create(
+				SwingUtilities.windowForComponent(this), settings.flashColor(), "Flash colour for " + entry.getName(), true);
+			picker.setLocationRelativeTo(this);
+			// Choosing a colour means the user wants the flash, so it is switched on with it
+			picker.setOnClose(chosen -> setAlert(entry, alerts.get(entry.getId()).withFlash(true).withFlashRgb(chosen.getRGB() & 0xFFFFFF)));
+			picker.setVisible(true);
+		});
+		menu.add(colour);
+		return menu;
+	}
+
+	private void setAlert(CatalogEntry entry, AlertSettings settings)
+	{
+		alerts.set(entry.getId(), settings);
+		alertsChanged.run();
+		rebuildList();
 	}
 
 	private static Color accent(EffectGroup group)
@@ -627,6 +696,66 @@ public class ConfigPanel extends PluginPanel
 		public int getIconHeight()
 		{
 			return 9;
+		}
+	}
+
+	/** A small bell, shown beside effects that have an alert set. */
+	private static final class BellIcon implements Icon
+	{
+		@Override
+		public void paintIcon(Component c, Graphics graphics, int x, int y)
+		{
+			final Graphics2D g = (Graphics2D) graphics.create();
+			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g.setColor(ColorScheme.BRAND_ORANGE);
+			g.fillArc(x + 2, y + 1, 7, 12, 0, 180);
+			g.fillRect(x + 1, y + 7, 9, 2);
+			g.fillOval(x + 4, y + 9, 3, 3);
+			g.dispose();
+		}
+
+		@Override
+		public int getIconWidth()
+		{
+			return 11;
+		}
+
+		@Override
+		public int getIconHeight()
+		{
+			return 12;
+		}
+	}
+
+	/** A square of one colour, for the flash colour menu item. */
+	private static final class SwatchIcon implements Icon
+	{
+		private final Color color;
+
+		private SwatchIcon(Color color)
+		{
+			this.color = color;
+		}
+
+		@Override
+		public void paintIcon(Component c, Graphics g, int x, int y)
+		{
+			g.setColor(color);
+			g.fillRect(x, y, 12, 12);
+			g.setColor(ColorScheme.LIGHT_GRAY_COLOR);
+			g.drawRect(x, y, 11, 11);
+		}
+
+		@Override
+		public int getIconWidth()
+		{
+			return 12;
+		}
+
+		@Override
+		public int getIconHeight()
+		{
+			return 12;
 		}
 	}
 
