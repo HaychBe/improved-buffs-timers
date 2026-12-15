@@ -10,6 +10,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Stroke;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +42,8 @@ public class GroupOverlay extends Overlay
 	private final RenderOptions options;
 	private final List<ActiveEffect> visible = new ArrayList<>();
 	private final Dimension layoutSize = new Dimension();
+	private final AnchorTracker anchorTracker = new AnchorTracker();
+	private boolean cornerSaved;
 
 	public GroupOverlay(Plugin plugin, EffectGroup group, GroupManager manager, EffectFeed feed,
 		Map<GroupStyle, StyleRenderer> renderers, RenderOptions options, Runnable openPanel)
@@ -52,6 +55,9 @@ public class GroupOverlay extends Overlay
 		this.feed = feed;
 		this.renderers = renderers;
 		this.options = options;
+		final Point corner = manager.loadCorner(group);
+		anchorTracker.restore(group.getAnchor(), corner);
+		cornerSaved = corner != null;
 		setPosition(OverlayPosition.TOP_LEFT);
 		setPriority(PRIORITY_MED);
 		// Shown when the overlay is Shift-right-clicked in the game
@@ -89,7 +95,7 @@ public class GroupOverlay extends Overlay
 				return null;
 			}
 			group.getSort().sort(visible);
-			return renderer.render(graphics, visible, options, group.getColumns(), now);
+			return anchored(renderer.render(graphics, visible, options, group.getColumns(), now));
 		}
 
 		if (visible.isEmpty())
@@ -97,7 +103,44 @@ public class GroupOverlay extends Overlay
 			visible.addAll(manager.samplesFor(group));
 		}
 		group.getSort().sort(visible);
-		return renderLayout(graphics, renderer, now);
+		return anchored(renderLayout(graphics, renderer, now));
+	}
+
+	/**
+	 * Keeps the group's chosen corner in place now that it has been drawn at this size. The
+	 * move takes effect on the next frame.
+	 */
+	private Dimension anchored(Dimension drawn)
+	{
+		if (drawn == null)
+		{
+			return null;
+		}
+
+		final Point target = anchorTracker.update(group.getAnchor(), getPreferredLocation(), drawn.width, drawn.height);
+		if (target != null)
+		{
+			setPreferredLocation(target);
+		}
+
+		if (anchorTracker.isUnanchored())
+		{
+			if (cornerSaved)
+			{
+				cornerSaved = false;
+				manager.saveCorner(group, null);
+			}
+		}
+		else
+		{
+			final Point corner = anchorTracker.cornerToSave();
+			if (corner != null)
+			{
+				cornerSaved = true;
+				manager.saveCorner(group, corner);
+			}
+		}
+		return drawn;
 	}
 
 	private Dimension renderLayout(Graphics2D g, StyleRenderer renderer, long now)

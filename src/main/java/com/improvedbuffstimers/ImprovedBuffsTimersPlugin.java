@@ -279,6 +279,11 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 			openPanel();
 			return;
 		}
+		if (ImprovedBuffsTimersConfig.GROUP.equals(event.getGroup()) && event.getKey().startsWith(GroupManager.CORNER_KEY_PREFIX))
+		{
+			// A group's saved position, written by the overlay itself; nothing to re-apply
+			return;
+		}
 
 		if (ImprovedBuffsTimersConfig.GROUP.equals(event.getGroup()) || RuneLiteConfig.GROUP_NAME.equals(event.getGroup()))
 		{

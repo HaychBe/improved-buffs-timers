@@ -7,6 +7,7 @@ import com.improvedbuffstimers.effect.EffectCategory;
 import com.improvedbuffstimers.effect.IconCache;
 import com.improvedbuffstimers.effect.IconRef;
 import com.improvedbuffstimers.group.EffectGroup;
+import com.improvedbuffstimers.group.GroupAnchor;
 import com.improvedbuffstimers.group.GroupManager;
 import com.improvedbuffstimers.group.GroupSort;
 import com.improvedbuffstimers.group.GroupStyle;
@@ -353,6 +354,14 @@ public class ConfigPanel extends PluginPanel
 				sort.setToolTipText("The order effects are listed in");
 				sort.addActionListener(e -> groups.setSort(group, (GroupSort) sort.getSelectedItem()));
 				card.add(left(labelled("Order", sort)));
+
+				card.add(Box.createVerticalStrut(4));
+				final JComboBox<GroupAnchor> anchor = new JComboBox<>(GroupAnchor.values());
+				anchor.setSelectedItem(group.getAnchor());
+				anchor.setFocusable(false);
+				anchor.setToolTipText("Which way the group grows as effects are added. The opposite corner stays where you put it.");
+				anchor.addActionListener(e -> groups.setAnchor(group, (GroupAnchor) anchor.getSelectedItem()));
+				card.add(left(labelled("Grows", anchor)));
 			}
 
 			if (group.getStyle() == GroupStyle.ICON_GRID)

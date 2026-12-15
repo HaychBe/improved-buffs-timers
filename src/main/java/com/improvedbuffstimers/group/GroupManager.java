@@ -17,6 +17,7 @@ import com.improvedbuffstimers.overlay.RenderOptions;
 import com.improvedbuffstimers.overlay.StyleRenderer;
 import com.improvedbuffstimers.overlay.TextListRenderer;
 import java.awt.Color;
+import java.awt.Point;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -39,6 +40,8 @@ public class GroupManager
 {
 	private static final String GROUPS_KEY = "groups";
 	private static final String DISABLED_KEY = "disabledEffects";
+	/** Prefix of the keys holding each group's fixed corner; see {@link #saveCorner}. */
+	public static final String CORNER_KEY_PREFIX = "anchorCorner_";
 	private static final int SAMPLE_COUNT = 3;
 	private static final long SAMPLE_TOTAL_MILLIS = 10 * 60_000;
 
@@ -290,6 +293,7 @@ public class GroupManager
 			{
 				overlayManager.remove(overlay);
 			}
+			saveCorner(group, null);
 			changed();
 		}
 	}
@@ -310,6 +314,54 @@ public class GroupManager
 	{
 		group.setSort(sort);
 		changed();
+	}
+
+	public void setAnchor(EffectGroup group, GroupAnchor anchor)
+	{
+		group.setAnchor(anchor);
+		changed();
+	}
+
+	/**
+	 * The saved position of a group's fixed corner, for groups that grow up or to the left.
+	 * RuneLite only saves an overlay's top left, which is not enough to put such a group back
+	 * when it starts a session at a different size.
+	 */
+	@Nullable
+	public Point loadCorner(EffectGroup group)
+	{
+		final String saved = configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, CORNER_KEY_PREFIX + group.getId());
+		if (saved == null)
+		{
+			return null;
+		}
+		final String[] parts = saved.split(",");
+		if (parts.length != 2)
+		{
+			return null;
+		}
+		try
+		{
+			return new Point(Integer.parseInt(parts[0].trim()), Integer.parseInt(parts[1].trim()));
+		}
+		catch (NumberFormatException e)
+		{
+			return null;
+		}
+	}
+
+	/** @param corner the corner to remember, or null to forget it */
+	public void saveCorner(EffectGroup group, @Nullable Point corner)
+	{
+		final String key = CORNER_KEY_PREFIX + group.getId();
+		if (corner == null)
+		{
+			configManager.unsetConfiguration(ImprovedBuffsTimersConfig.GROUP, key);
+		}
+		else
+		{
+			configManager.setConfiguration(ImprovedBuffsTimersConfig.GROUP, key, corner.x + "," + corner.y);
+		}
 	}
 
 	public void setColumns(EffectGroup group, int columns)

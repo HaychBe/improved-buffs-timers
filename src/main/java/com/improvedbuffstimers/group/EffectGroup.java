@@ -20,6 +20,7 @@ public class EffectGroup
 	private volatile String name;
 	private volatile GroupStyle style;
 	private volatile GroupSort sort = GroupSort.DEFAULT;
+	private volatile GroupAnchor anchor = GroupAnchor.TOP_LEFT;
 	/** Icons per row in the icon grid style. */
 	private volatile int columns = DEFAULT_COLUMNS;
 	/**
@@ -51,6 +52,11 @@ public class EffectGroup
 	public void setSort(GroupSort sort)
 	{
 		this.sort = sort;
+	}
+
+	public void setAnchor(GroupAnchor anchor)
+	{
+		this.anchor = anchor;
 	}
 
 	public void setColumns(int columns)

@@ -15,11 +15,14 @@ public class GroupStoreTest
 		final EffectGroup buffs = model.find("buffs");
 		buffs.setSort(GroupSort.TIME_LEFT);
 		buffs.setColumns(3);
+		buffs.setAnchor(GroupAnchor.BOTTOM_RIGHT);
 
 		final GroupModel loaded = GroupStore.fromJson(gson, GroupStore.toJson(gson, model), c -> null);
 
 		assertEquals(GroupSort.TIME_LEFT, loaded.find("buffs").getSort());
 		assertEquals(3, loaded.find("buffs").getColumns());
+		assertEquals(GroupAnchor.BOTTOM_RIGHT, loaded.find("buffs").getAnchor());
+		assertEquals(GroupAnchor.TOP_LEFT, loaded.find("combat").getAnchor());
 		assertEquals(GroupSort.DEFAULT, loaded.find("combat").getSort());
 	}
 

@@ -27,6 +27,7 @@ public final class GroupStore
 		String name;
 		GroupStyle style;
 		GroupSort sort;
+		GroupAnchor anchor;
 		Integer columns;
 		List<EffectCategory> categories;
 		List<String> effects;
@@ -46,6 +47,7 @@ public final class GroupStore
 			saved.name = group.getName();
 			saved.style = group.getStyle();
 			saved.sort = group.getSort();
+			saved.anchor = group.getAnchor();
 			saved.columns = group.getColumns();
 			saved.categories = new ArrayList<>(group.getCategories());
 			saved.effects = new ArrayList<>();
@@ -115,6 +117,10 @@ public final class GroupStore
 				if (s.sort != null)
 				{
 					group.setSort(s.sort);
+				}
+				if (s.anchor != null)
+				{
+					group.setAnchor(s.anchor);
 				}
 				if (s.columns != null)
 				{
