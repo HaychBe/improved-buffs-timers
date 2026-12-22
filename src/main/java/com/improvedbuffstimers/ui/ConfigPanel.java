@@ -300,6 +300,12 @@ public class ConfigPanel extends PluginPanel
 		rebuild();
 	}
 
+	/** Stops what the panel has waiting to run. Call when the plugin is switched off. */
+	public void shutDown()
+	{
+		iconRepaint.stop();
+	}
+
 	/** Brings the whole panel up to date with the current groups. Must run on the Swing thread. */
 	public void rebuild()
 	{

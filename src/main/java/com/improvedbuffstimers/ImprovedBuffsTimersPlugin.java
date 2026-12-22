@@ -182,6 +182,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 	{
 		clientToolbar.removeNavigation(navButton);
 		navButton = null;
+		panel.shutDown();
 		panel = null;
 		groups.stop();
 		groups = null;
