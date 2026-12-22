@@ -150,7 +150,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		barColors.load();
 		expiryWatcher.reset();
 		sampleWatcher.reset();
-		groups = new GroupManager(this, overlayManager, configManager, gson, feed, iconCache, options, this::openPanel);
+		groups = new GroupManager(this, overlayManager, configManager, gson, feed, iconCache, options, this::openPanel, client::getRealDimensions);
 		groups.setSampleFirst(id -> alerts.get(id).isAny());
 		applyConfig();
 		groups.start();
@@ -297,7 +297,8 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 			openPanel();
 			return;
 		}
-		if (ImprovedBuffsTimersConfig.GROUP.equals(event.getGroup()) && event.getKey().startsWith(GroupManager.CORNER_KEY_PREFIX))
+		if (ImprovedBuffsTimersConfig.GROUP.equals(event.getGroup())
+			&& (event.getKey().startsWith(GroupManager.CORNER_KEY_PREFIX) || event.getKey().startsWith(GroupManager.PIN_KEY_PREFIX)))
 		{
 			// A group's saved position, written by the overlay itself; nothing to re-apply
 			return;

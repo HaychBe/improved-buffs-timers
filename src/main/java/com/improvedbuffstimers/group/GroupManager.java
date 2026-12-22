@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import javax.annotation.Nullable;
 import java.util.concurrent.ConcurrentHashMap;
 import net.runelite.client.config.ConfigManager;
@@ -49,6 +50,8 @@ public class GroupManager
 	private static final String DISABLED_KEY = "disabledEffects";
 	/** Prefix of the keys holding each group's fixed corner; see {@link #saveCorner}. */
 	public static final String CORNER_KEY_PREFIX = "anchorCorner_";
+	/** Prefix of the keys holding where the plugin placed a group; see {@link #savePin}. */
+	public static final String PIN_KEY_PREFIX = "placedAt_";
 	/** A test countdown runs through at least this much warning, even with the colour warning off. */
 	private static final long MIN_TEST_WARNING_MILLIS = 1000;
 
@@ -59,6 +62,7 @@ public class GroupManager
 	private final EffectFeed feed;
 	private final RenderOptions options;
 	private final Runnable openPanel;
+	private final Supplier<Dimension> window;
 	private final Map<GroupStyle, StyleRenderer> renderers = new EnumMap<>(GroupStyle.class);
 	private final Map<String, GroupOverlay> overlays = new HashMap<>();
 	private final Map<String, List<ActiveEffect>> samples = new ConcurrentHashMap<>();
@@ -72,8 +76,9 @@ public class GroupManager
 	private volatile Predicate<String> sampleFirst = id -> false;
 
 	public GroupManager(Plugin plugin, OverlayManager overlayManager, ConfigManager configManager, Gson gson,
-		EffectFeed feed, IconCache icons, RenderOptions options, Runnable openPanel)
+		EffectFeed feed, IconCache icons, RenderOptions options, Runnable openPanel, Supplier<Dimension> window)
 	{
+		this.window = window;
 		this.openPanel = openPanel;
 		this.plugin = plugin;
 		this.overlayManager = overlayManager;
@@ -408,6 +413,14 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			{
 				continue;
 			}
+			final SharedPosition held = overlay.heldAt();
+			if (held != null)
+			{
+				// Still where a setup put it, so hand on exactly that: measuring it again in a window too
+				// small to hold it would lose the real place
+				out.put(group.getId(), held.named(group.getName()));
+				continue;
+			}
 			final Point location = overlay.getPreferredLocation();
 			final OverlayPosition snap = overlay.getPreferredPosition();
 			if (snap != null || location == null)
@@ -421,7 +434,9 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 				continue;
 			}
 			final Point corner = fixedCorner(overlay.getBounds(), location, loadCorner(group), group.getAnchor());
-			out.put(group.getId(), SharedPosition.of(group.getName(), corner, canvas));
+			final Rectangle bounds = overlay.getBounds();
+			out.put(group.getId(), SharedPosition.of(group.getName(), corner,
+				new Point(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2), canvas));
 		}
 		return out;
 	}
@@ -474,6 +489,7 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 	 */
 	public void replaceGroups(List<SharedGroup> shared)
 	{
+		final Map<String, GroupAnchor> grew = new HashMap<>();
 		for (EffectGroup group : model.getGroups())
 		{
 			final GroupOverlay overlay = overlays.get(group.getId());
@@ -485,7 +501,13 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			{
 				// A new group that happens to reuse this one's id must not turn up in its old place
 				overlayManager.resetOverlay(overlay);
-				saveCorner(group, null);
+				forgetPlace(group);
+			}
+			else
+			{
+				grew.put(group.getId(), group.getAnchor());
+				// Where it is right now, which RuneLite otherwise only saves when the user drags it
+				overlayManager.saveOverlay(overlay);
 			}
 			overlayManager.remove(overlay);
 		}
@@ -494,6 +516,12 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		model = GroupStore.fromJson(gson, gson.toJson(shared), category -> null);
 		for (EffectGroup group : model.getGroups())
 		{
+			final GroupAnchor before = grew.get(group.getId());
+			if (before != null && before != group.getAnchor())
+			{
+				// Saved for a different corner of the group, so it would put this one out by the group's size
+				forgetPlace(group);
+			}
 			addOverlay(group);
 		}
 		changed();
@@ -623,13 +651,13 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		overlayManager.resetOverlay(overlay);
 		if (position.snap != null)
 		{
-			saveCorner(group, null);
+			forgetPlace(group);
 			if (SNAP_POSITIONS.contains(position.snap))
 			{
 				overlay.setPreferredPosition(OverlayPosition.valueOf(position.snap));
 				overlayManager.saveOverlay(overlay);
 			}
-			overlay.placed(null);
+			overlay.placed(null, null);
 			return;
 		}
 
@@ -640,7 +668,8 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		// top left to suit its size the next time it is drawn
 		overlay.setPreferredLocation(corner);
 		overlayManager.saveOverlay(overlay);
-		overlay.placed(anchored ? corner : null);
+		savePin(group, position);
+		overlay.placed(anchored ? corner : null, position);
 	}
 
 	/** Puts every group back where RuneLite places a new overlay. */
@@ -651,9 +680,9 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			final GroupOverlay overlay = overlays.get(group.getId());
 			if (overlay != null)
 			{
-				saveCorner(group, null);
+				forgetPlace(group);
 				overlayManager.resetOverlay(overlay);
-				overlay.placed(null);
+				overlay.placed(null, null);
 			}
 		}
 	}
@@ -683,7 +712,7 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			{
 				overlayManager.remove(overlay);
 			}
-			saveCorner(group, null);
+			forgetPlace(group);
 			changed();
 		}
 	}
@@ -738,6 +767,51 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		{
 			return null;
 		}
+	}
+
+	/** The size of the game window that overlays are placed in. */
+	public Dimension windowSize()
+	{
+		return window.get();
+	}
+
+	/** Where the plugin placed a group and is still holding it, or null. */
+	@Nullable
+	public SharedPosition loadPin(EffectGroup group)
+	{
+		final String saved = configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, PIN_KEY_PREFIX + group.getId());
+		if (saved == null)
+		{
+			return null;
+		}
+		try
+		{
+			return gson.fromJson(saved, SharedPosition.class);
+		}
+		catch (JsonParseException e)
+		{
+			return null;
+		}
+	}
+
+	/** @param position the place to hold the group at in windows of other sizes, or null to forget it */
+	public void savePin(EffectGroup group, @Nullable SharedPosition position)
+	{
+		final String key = PIN_KEY_PREFIX + group.getId();
+		if (position == null)
+		{
+			configManager.unsetConfiguration(ImprovedBuffsTimersConfig.GROUP, key);
+		}
+		else
+		{
+			configManager.setConfiguration(ImprovedBuffsTimersConfig.GROUP, key, gson.toJson(position));
+		}
+	}
+
+	private void forgetPlace(EffectGroup group)
+	{
+		saveCorner(group, null);
+		savePin(group, null);
 	}
 
 	/** @param corner the corner to remember, or null to forget it */

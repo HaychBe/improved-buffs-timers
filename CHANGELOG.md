@@ -2,6 +2,10 @@
 
 Each version of Improved Buffs & Timers and what changed in it. The version number is also on the plugin's entry in the Plugin Hub.
 
+## 1.1.0 (not released yet)
+
+- Groups placed by a saved or pasted setup keep their distance from the window's edges or centre when the window changes size. Before, they stayed measured from the top left until you dragged them.
+
 ## 1.0.0
 
 The first release.
