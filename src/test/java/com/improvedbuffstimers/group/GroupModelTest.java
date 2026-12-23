@@ -210,7 +210,7 @@ public class GroupModelTest
 	@Test
 	public void groupsSavedByOlderVersionsLoadAsTheyWere()
 	{
-		// Written out as version 1.1.0 saves it: Stamina moved to a group of the user's, antifire shown there as well
+		// Written out the way version 1.0.0 saves it: Stamina moved to a group of the user's, antifire shown there as well
 		final GroupModel loaded = load(gson, "["
 			+ "{\"id\":\"buffs\",\"name\":\"Buffs\",\"style\":\"TEXT_LIST\",\"categories\":[\"BUFF\"],\"effects\":[]},"
 			+ "{\"id\":\"combat\",\"name\":\"Combat\",\"style\":\"TEXT_LIST\",\"categories\":[\"COMBAT\"],\"effects\":[]},"

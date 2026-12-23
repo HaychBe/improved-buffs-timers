@@ -105,7 +105,7 @@ public class GroupManager
 
 	public void start()
 	{
-		final String json = configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, GROUPS_KEY);
+		final String json = read(GROUPS_KEY);
 		model = GroupStore.fromJson(gson, json, this::legacyStyle);
 		feed.setShown(this::isShown);
 		disabled = loadDisabled();
@@ -126,7 +126,7 @@ public class GroupManager
 
 	private Set<String> loadDisabled()
 	{
-		final String json = configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, DISABLED_KEY);
+		final String json = read(DISABLED_KEY);
 		if (json != null && !json.isEmpty())
 		{
 			try
@@ -200,6 +200,13 @@ public class GroupManager
 		feed.invalidate();
 		save(GROUPS_KEY, GroupStore.toJson(gson, model));
 		refreshPlaces();
+	}
+
+	/** Not private, so that tests can do without RuneLite's settings. */
+	@Nullable
+	String read(String key)
+	{
+		return configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, key);
 	}
 
 	/** Not private, so that tests can do without RuneLite's settings. */

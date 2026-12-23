@@ -57,7 +57,7 @@ Positions are saved as a distance from the nearest edges of the game window, or 
 
 ## Reset to defaults
 
-Click **Share**, then **Reset to defaults...**, and tick the parts to reset. Resetting groups removes any groups you made and brings back any of the four starting groups you deleted, and puts every effect back in the group it started in. Effects you turned off stay off unless you reset that part too.
+Click **Share**, then **Reset to defaults...**, and tick the parts to reset. Resetting groups removes any groups you made, brings back any of the four starting groups you deleted, and puts every effect back in the group it started in. Effects you turned off stay off unless you reset that part too.
 
 ## Undo
 

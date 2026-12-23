@@ -3,15 +3,11 @@ package com.improvedbuffstimers.group;
 import com.google.gson.Gson;
 import com.improvedbuffstimers.effect.CatalogEntry;
 import com.improvedbuffstimers.effect.EffectCatalog;
-import com.improvedbuffstimers.effect.EffectFeed;
-import com.improvedbuffstimers.overlay.RenderOptions;
 import com.improvedbuffstimers.share.SharedGroup;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -26,25 +22,7 @@ public class GroupEditingTest
 	private static final CatalogEntry ANTIFIRE = entry("ANTIFIRE");
 
 	private final Gson gson = new Gson();
-	private final Map<String, String> saved = new HashMap<>();
-	private final GroupManager manager = manager(saved);
-
-	private GroupManager manager(Map<String, String> saved)
-	{
-		return new GroupManager(null, null, null, gson, new EffectFeed(null, null), null, new RenderOptions(), null, null)
-		{
-			@Override
-			void save(String key, String json)
-			{
-				saved.put(key, json);
-			}
-
-			@Override
-			void addOverlay(EffectGroup group)
-			{
-			}
-		};
-	}
+	private final TestGroupManager manager = new TestGroupManager();
 
 	private static CatalogEntry entry(String id)
 	{
@@ -206,7 +184,7 @@ public class GroupEditingTest
 		assertTrue(loaded.groupsOf("ANTIFIRE", ANTIFIRE.getCategory()).isEmpty());
 
 		// The same as what is saved in the settings
-		final GroupModel fromSettings = GroupStore.fromJson(gson, saved.get("groups"), c -> null);
+		final GroupModel fromSettings = GroupStore.fromJson(gson, manager.saved.get("groups"), c -> null);
 		assertEquals(4, fromSettings.getGroups().size());
 	}
 }

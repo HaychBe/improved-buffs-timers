@@ -64,6 +64,14 @@ public class ShareManager
 	public ShareManager(GroupManager groups, AlertStore alerts, BarColorStore barColors, ConfigManager configManager,
 		Gson gson, Supplier<Dimension> canvas, Runnable alertsChanged, Runnable barColorsChanged)
 	{
+		this(groups, alerts, barColors, configManager, gson, canvas, alertsChanged, barColorsChanged, new SavedSetupStore(configManager, gson));
+		saved.load();
+	}
+
+	/** For tests, which have no RuneLite settings to load the saved setups from. */
+	ShareManager(GroupManager groups, AlertStore alerts, BarColorStore barColors, ConfigManager configManager,
+		Gson gson, Supplier<Dimension> canvas, Runnable alertsChanged, Runnable barColorsChanged, SavedSetupStore saved)
+	{
 		this.groups = groups;
 		this.alerts = alerts;
 		this.barColors = barColors;
@@ -72,8 +80,7 @@ public class ShareManager
 		this.canvas = canvas;
 		this.alertsChanged = alertsChanged;
 		this.barColorsChanged = barColorsChanged;
-		this.saved = new SavedSetupStore(configManager, gson);
-		this.saved.load();
+		this.saved = saved;
 		for (CatalogEntry entry : EffectCatalog.all())
 		{
 			knownEffects.add(entry.getId());
@@ -378,7 +385,7 @@ public class ShareManager
 		return p;
 	}
 
-	private void applyParts(SharePayload p, Set<SharePart> parts)
+	void applyParts(SharePayload p, Set<SharePart> parts)
 	{
 		// Groups first: positions and effect settings refer to them
 		final Map<String, EffectGroup> added = new HashMap<>();
