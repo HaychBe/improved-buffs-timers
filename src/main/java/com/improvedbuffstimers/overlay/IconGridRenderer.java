@@ -2,6 +2,7 @@ package com.improvedbuffstimers.overlay;
 
 import com.improvedbuffstimers.effect.ActiveEffect;
 import com.improvedbuffstimers.effect.IconCache;
+import com.improvedbuffstimers.group.GroupAnchor;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
@@ -30,7 +31,7 @@ public class IconGridRenderer implements StyleRenderer
 	}
 
 	@Override
-	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, int columns, long now)
+	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, int columns, GroupAnchor anchor, long now)
 	{
 		final int count = effects.size();
 		if (count == 0)
@@ -48,12 +49,14 @@ public class IconGridRenderer implements StyleRenderer
 		// Inside the icon the text sits on the bottom edge, where it covers least
 		final int textBaseline = timeInside ? box - 2 - fm.getDescent() : box + fm.getAscent();
 		final int boxInset = CELL_GAP / 2;
+		final int used = Math.min(count, perRow);
+		final int rows = (count + perRow - 1) / perRow;
 
 		for (int i = 0; i < count; i++)
 		{
 			final ActiveEffect e = effects.get(i);
-			final int x = (i % perRow) * cellWidth + boxInset;
-			final int y = (i / perRow) * (cellHeight + ROW_GAP);
+			final int x = anchor.column(i % perRow, used) * cellWidth + boxInset;
+			final int y = anchor.row(i / perRow, rows) * (cellHeight + ROW_GAP);
 			final boolean expiring = Draw.isExpiring(e, options, now);
 
 			g.setColor(Draw.BOX_FILL);
@@ -104,8 +107,6 @@ public class IconGridRenderer implements StyleRenderer
 			}
 		}
 
-		final int used = Math.min(count, perRow);
-		final int rows = (count + perRow - 1) / perRow;
 		size.setSize(used * cellWidth, rows * cellHeight + (rows - 1) * ROW_GAP);
 		return size;
 	}

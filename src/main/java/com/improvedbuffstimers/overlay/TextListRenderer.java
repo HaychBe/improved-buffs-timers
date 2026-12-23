@@ -3,6 +3,7 @@ package com.improvedbuffstimers.overlay;
 import com.improvedbuffstimers.effect.ActiveEffect;
 import com.improvedbuffstimers.effect.EffectCategory;
 import com.improvedbuffstimers.effect.IconCache;
+import com.improvedbuffstimers.group.GroupAnchor;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
@@ -38,7 +39,7 @@ public class TextListRenderer implements StyleRenderer
 	}
 
 	@Override
-	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, int columns, long now)
+	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, int columns, GroupAnchor anchor, long now)
 	{
 		final int count = effects.size();
 		if (count == 0)
@@ -67,6 +68,9 @@ public class TextListRenderer implements StyleRenderer
 			}
 		}
 
+		// Drawn from the bottom up, the divider goes above the last timer rather than above the first boost
+		final int dividerRow = dividerBefore > 0 && anchor.isBottom() ? count - dividerBefore : dividerBefore;
+
 		final int width = Math.max(MIN_WIDTH, textX + widest + PADDING);
 		final int height = PADDING * 2 + rowHeight * count + (dividerBefore > 0 ? DIVIDER_HEIGHT : 0);
 
@@ -84,9 +88,9 @@ public class TextListRenderer implements StyleRenderer
 		int y = PADDING;
 		for (int i = 0; i < count; i++)
 		{
-			final ActiveEffect e = effects.get(i);
+			final ActiveEffect e = effects.get(anchor.row(i, count));
 
-			if (i == dividerBefore)
+			if (i == dividerRow)
 			{
 				g.setColor(DIVIDER);
 				g.fillRect(PADDING, y + DIVIDER_HEIGHT / 2, width - PADDING * 2, 1);

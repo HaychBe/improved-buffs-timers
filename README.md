@@ -20,7 +20,7 @@ It tracks everything the built-in Timers & Buffs plugin does, plus the stat boos
 - **Share and reset**: copy your whole setup, or a single group, as a line of text for someone else to paste in. Choose which parts to share or use: groups, positions, alerts and colours. Reset any part to its defaults, with an undo.
 - **Saved setups**: keep several whole setups under names, such as one for bossing and one for skilling, and switch between them from the top of the side panel.
 - **Alerts per effect**: have any timer send a RuneLite notification, play a sound of your choice, or flash its line in a colour you pick when it is about to run out.
-- **Growth direction**: each group can grow down, up, left or right, so it stays put against whichever edge of the screen you place it.
+- **Growth direction**: each group can grow down or up, and to the right or left, so it stays put against whichever edge of the screen you place it.
 
 ## Using it
 

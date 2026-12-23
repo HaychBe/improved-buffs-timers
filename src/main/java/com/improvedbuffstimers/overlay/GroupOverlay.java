@@ -51,6 +51,8 @@ public class GroupOverlay extends Overlay
 	private RenderOptions options;
 	private final List<ActiveEffect> visible = new ArrayList<>();
 	private final Dimension layoutSize = new Dimension();
+	/** How wide the effects came out last time in layout mode, to line them up with the right of a longer name. */
+	private int layoutContentWidth;
 	private final AnchorTracker anchorTracker = new AnchorTracker();
 	private boolean cornerSaved;
 	// Set from the Swing thread when the overlay is put somewhere new from outside; read while drawing
@@ -143,7 +145,7 @@ public class GroupOverlay extends Overlay
 				return null;
 			}
 			group.getSort().sort(visible);
-			return anchored(renderer.render(graphics, visible, options, group.getColumns(), now));
+			return anchored(renderer.render(graphics, visible, options, group.getColumns(), group.getAnchor(), now));
 		}
 
 		if (visible.isEmpty())
@@ -284,11 +286,13 @@ public class GroupOverlay extends Overlay
 		int height = labelHeight;
 		if (!visible.isEmpty())
 		{
-			g.translate(0, labelHeight);
-			final Dimension drawn = renderer.render(g, visible, options, group.getColumns(), now);
-			g.translate(0, -labelHeight);
+			final int shift = group.getAnchor().isRight() ? Math.max(0, labelWidth - layoutContentWidth) : 0;
+			g.translate(shift, labelHeight);
+			final Dimension drawn = renderer.render(g, visible, options, group.getColumns(), group.getAnchor(), now);
+			g.translate(-shift, -labelHeight);
 			if (drawn != null)
 			{
+				layoutContentWidth = drawn.width;
 				width = Math.max(width, drawn.width);
 				height += drawn.height;
 			}

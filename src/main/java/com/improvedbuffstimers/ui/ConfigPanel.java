@@ -39,6 +39,7 @@ import java.awt.Toolkit;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.UnsupportedFlavorException;
+import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -793,22 +794,67 @@ public class ConfigPanel extends PluginPanel
 		card.add(left(labelled("Order", sort)));
 
 		card.add(Box.createVerticalStrut(4));
-		final JComboBox<GroupAnchor> anchor = new JComboBox<>(GroupAnchor.values());
-		anchor.setSelectedItem(group.getAnchor());
-		anchor.setFocusable(false);
-		anchor.setToolTipText("Which way the group grows as effects are added. The opposite corner stays where you put it.");
-		anchor.addActionListener(e -> groups.setAnchor(group, (GroupAnchor) anchor.getSelectedItem()));
-		card.add(left(labelled("Grows", anchor)));
+		final JComboBox<String> grows = new JComboBox<>(new String[]{"Down", "Up"});
+		grows.setSelectedIndex(group.getAnchor().isBottom() ? 1 : 0);
+		grows.setFocusable(false);
+		grows.setToolTipText("Whether the first effect is at the top with the rest below it, or at the bottom with the rest above it");
+		card.add(left(labelled("Grows", grows)));
+
+		final JComboBox<String> sideways = new JComboBox<>(new String[]{"To the right", "To the left"});
+		sideways.setSelectedIndex(group.getAnchor().isRight() ? 1 : 0);
+		sideways.setFocusable(false);
+		sideways.setToolTipText(group.getStyle() == GroupStyle.ICON_GRID
+			? "Which end of each row the first icon is at. The other icons run away from it."
+			: "Which way the group widens when it needs more room");
+		final JPanel sidewaysRow = labelled("Sideways", sideways);
+		sidewaysRow.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+		card.add(left(sidewaysRow));
+
+		final JLabel fixed = text("", ColorScheme.LIGHT_GRAY_COLOR);
+		fixed.setBorder(BorderFactory.createEmptyBorder(4, 0, 2, 0));
+		final Runnable showGrowth = () ->
+		{
+			sidewaysRow.setVisible(widthChanges(group));
+			fixed.setText(wrap(fixedPartText(group), 150));
+			left(fixed);
+		};
+		showGrowth.run();
+		card.add(fixed);
+		final ActionListener setGrowth = e ->
+		{
+			groups.setAnchor(group, GroupAnchor.of(sideways.getSelectedIndex() == 1, grows.getSelectedIndex() == 1));
+			showGrowth.run();
+		};
+		grows.addActionListener(setGrowth);
+		sideways.addActionListener(setGrowth);
 
 		if (group.getStyle() == GroupStyle.ICON_GRID)
 		{
 			card.add(Box.createVerticalStrut(4));
 			final JSpinner columns = new JSpinner(new SpinnerNumberModel(group.getColumns(), 1, EffectGroup.MAX_COLUMNS, 1));
 			columns.setToolTipText("Icons per row");
-			columns.addChangeListener(e -> groups.setColumns(group, (Integer) columns.getValue()));
+			columns.addChangeListener(e ->
+			{
+				groups.setColumns(group, (Integer) columns.getValue());
+				showGrowth.run();
+			});
 			card.add(left(labelled("Per row", columns)));
 		}
 		addLookRows(card, group);
+	}
+
+	/** Whether the group can get wider and narrower, without which growing sideways means nothing. */
+	static boolean widthChanges(EffectGroup group)
+	{
+		return group.getStyle() != GroupStyle.BARS && (group.getStyle() != GroupStyle.ICON_GRID || group.getColumns() > 1);
+	}
+
+	static String fixedPartText(EffectGroup group)
+	{
+		final GroupAnchor anchor = group.getAnchor();
+		final String edge = anchor.isBottom() ? "bottom" : "top";
+		return "The " + (widthChanges(group) ? edge + (anchor.isRight() ? " right corner" : " left corner") : edge)
+			+ " stays where you put it.";
 	}
 
 	private JPopupMenu groupMenu(EffectGroup group)
