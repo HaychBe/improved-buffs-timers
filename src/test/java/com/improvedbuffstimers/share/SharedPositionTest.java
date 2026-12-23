@@ -63,6 +63,17 @@ public class SharedPositionTest
 	}
 
 	@Test
+	public void shiftingMovesItOnScreenWhateverItIsMeasuredFrom()
+	{
+		for (Point corner : new Point[]{new Point(30, 40), new Point(750, 500), new Point(400, 300)})
+		{
+			final SharedPosition p = SharedPosition.of("g", corner, corner, SMALL).shifted(20, -10);
+
+			assertEquals(new Point(corner.x + 20, corner.y - 10), p.resolve(SMALL));
+		}
+	}
+
+	@Test
 	public void aPositionThatDoesNotFitIsKeptInsideTheWindow()
 	{
 		final SharedPosition p = SharedPosition.of("g", new Point(820, 400), new Point(820, 400), LARGE);

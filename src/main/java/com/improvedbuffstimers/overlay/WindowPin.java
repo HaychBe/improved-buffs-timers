@@ -1,5 +1,6 @@
 package com.improvedbuffstimers.overlay;
 
+import com.improvedbuffstimers.group.GroupAnchor;
 import com.improvedbuffstimers.share.SharedPosition;
 import java.awt.Dimension;
 import java.awt.Point;
@@ -65,6 +66,7 @@ class WindowPin
 			framesToForget = FORGET_AFTER_FRAMES;
 			return null;
 		}
+		expected = current;
 		if (window.width == width && window.height == height)
 		{
 			return null;
@@ -74,10 +76,40 @@ class WindowPin
 		return position.resolve(window);
 	}
 
-	/** Call after the plugin itself moves the overlay, so that it is not taken for the user doing it. */
-	void moved(@Nullable Point location)
+	/**
+	 * Call after the plugin itself moves the overlay, so that it is not taken for the user doing it.
+	 *
+	 * @param from where the overlay was just before. If the user dragged it there during this
+	 *             frame, that is left for the next {@link #update} to notice.
+	 */
+	void moved(@Nullable Point from, Point to)
 	{
-		expected = location;
+		if (expected != null && expected.equals(from))
+		{
+			expected = to;
+		}
+	}
+
+	/**
+	 * Holds the group by another of its corners, without moving it. Worked out from the held place
+	 * and not from where the overlay is now, which is out of date if the window changed size while
+	 * the group had nothing to draw. The next {@link #update} gives the new corner's place.
+	 *
+	 * @return the new place to save, or null when nothing is being held
+	 */
+	@Nullable
+	SharedPosition regrow(GroupAnchor before, GroupAnchor after, int groupWidth, int groupHeight)
+	{
+		if (position == null)
+		{
+			return null;
+		}
+		position = position.shifted(
+			(after.isRight() ? groupWidth : 0) - (before.isRight() ? groupWidth : 0),
+			(after.isBottom() ? groupHeight : 0) - (before.isBottom() ? groupHeight : 0));
+		width = -1;
+		height = -1;
+		return position;
 	}
 
 	/** True once, a little after the user moved the group, when the saved pin should be forgotten. */
