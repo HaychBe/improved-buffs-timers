@@ -78,7 +78,7 @@ public class EffectGroup
 		this.places = places != null ? places.cleaned() : GroupPlaces.NONE;
 	}
 
-	/** Built-in groups cannot be deleted, because something has to catch each category. */
+	/** True for the groups the plugin starts with, which take in the effects of a category. */
 	public boolean isBuiltIn()
 	{
 		return !categories.isEmpty();

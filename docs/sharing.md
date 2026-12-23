@@ -23,7 +23,7 @@ The text starts with `IBT1:` and fits in a single chat message.
 
 ## Copy one group
 
-Click the three dots on the group's header and choose **Copy this group...**. This shares just that group: its settings, the effects in it, and optionally its position and its effects' alerts and colours.
+Open the group, click the three dots beside its name and choose **Copy this group...**. This shares just that group: its settings, the effects in it, and optionally its position and its effects' alerts and colours.
 
 ## Paste a setup
 
@@ -34,7 +34,7 @@ Click the three dots on the group's header and choose **Copy this group...**. Th
 What happens depends on what was shared:
 
 - **A whole setup**: each part you tick replaces what you have. Parts you leave unticked are untouched, so you can take someone's groups and keep your own positions.
-- **A single group**: it is added to your groups. If you already have a group with that name, that group is updated instead. The effects it holds are taken out of the groups they were in.
+- **A single group**: it is added to your groups. If you already have a group with that name, that group is updated instead. Its effects are added to it and stay in your other groups too; any you had turned off are turned on, in that group only.
 
 ## Saved setups
 
@@ -57,7 +57,7 @@ Positions are saved as a distance from the nearest edges of the game window, or 
 
 ## Reset to defaults
 
-Click **Share**, then **Reset to defaults...**, and tick the parts to reset. Resetting groups removes any groups you made and puts every effect back in its starting group.
+Click **Share**, then **Reset to defaults...**, and tick the parts to reset. Resetting groups removes any groups you made, brings back any of the four starting groups you deleted, and puts every effect back in the group it started in. Effects you turned off stay off unless you reset that part too.
 
 ## Undo
 

@@ -13,6 +13,7 @@ import com.improvedbuffstimers.overlay.BarColorStore;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -63,6 +64,14 @@ public class ShareManager
 	public ShareManager(GroupManager groups, AlertStore alerts, BarColorStore barColors, ConfigManager configManager,
 		Gson gson, Supplier<Dimension> canvas, Runnable alertsChanged, Runnable barColorsChanged)
 	{
+		this(groups, alerts, barColors, configManager, gson, canvas, alertsChanged, barColorsChanged, new SavedSetupStore(configManager, gson));
+		saved.load();
+	}
+
+	/** For tests, which have no RuneLite settings to load the saved setups from. */
+	ShareManager(GroupManager groups, AlertStore alerts, BarColorStore barColors, ConfigManager configManager,
+		Gson gson, Supplier<Dimension> canvas, Runnable alertsChanged, Runnable barColorsChanged, SavedSetupStore saved)
+	{
 		this.groups = groups;
 		this.alerts = alerts;
 		this.barColors = barColors;
@@ -71,8 +80,7 @@ public class ShareManager
 		this.canvas = canvas;
 		this.alertsChanged = alertsChanged;
 		this.barColorsChanged = barColorsChanged;
-		this.saved = new SavedSetupStore(configManager, gson);
-		this.saved.load();
+		this.saved = saved;
 		for (CatalogEntry entry : EffectCatalog.all())
 		{
 			knownEffects.add(entry.getId());
@@ -102,11 +110,35 @@ public class ShareManager
 	{
 		final SharePayload payload = ShareCodec.decode(gson, text);
 		ShareCodec.clean(payload, knownEffects::contains, APPEARANCE_KEYS::contains);
+		leaveOutTurnedOff(payload);
 		if (partsIn(payload).isEmpty())
 		{
 			throw new ShareException("That setup has nothing in it.");
 		}
 		return payload;
+	}
+
+	/**
+	 * A single group shared by an older version can list effects that were turned off. Those are left
+	 * out of it, rather than turned off in every group of whoever is using it.
+	 */
+	static void leaveOutTurnedOff(SharePayload p)
+	{
+		if (!p.one || p.groups == null || p.disabled == null)
+		{
+			return;
+		}
+		for (SharedGroup group : p.groups)
+		{
+			for (List<String> ids : Arrays.asList(group.members, group.effects, group.also))
+			{
+				if (ids != null)
+				{
+					ids.removeAll(p.disabled);
+				}
+			}
+		}
+		p.disabled = null;
 	}
 
 	public static Set<SharePart> partsIn(SharePayload p)
@@ -293,7 +325,7 @@ public class ShareManager
 		if (only != null)
 		{
 			scope = new HashSet<>();
-			for (CatalogEntry entry : groups.membersOf(only))
+			for (CatalogEntry entry : groups.effectsIn(only))
 			{
 				scope.add(entry.getId());
 			}
@@ -314,15 +346,12 @@ public class ShareManager
 				p.scope = new ArrayList<>(scope);
 				Collections.sort(p.scope);
 			}
-			p.disabled = new ArrayList<>();
-			for (String id : groups.getDisabled())
+			if (only == null)
 			{
-				if (scope == null || scope.contains(id))
-				{
-					p.disabled.add(id);
-				}
+				// One group on its own carries only what it shows, so it has nothing to say about what is off
+				p.disabled = new ArrayList<>(groups.getDisabled());
+				Collections.sort(p.disabled);
 			}
-			Collections.sort(p.disabled);
 			p.alerts = new TreeMap<>();
 			for (Map.Entry<String, AlertSettings> e : alerts.all().entrySet())
 			{
@@ -356,7 +385,7 @@ public class ShareManager
 		return p;
 	}
 
-	private void applyParts(SharePayload p, Set<SharePart> parts)
+	void applyParts(SharePayload p, Set<SharePart> parts)
 	{
 		// Groups first: positions and effect settings refer to them
 		final Map<String, EffectGroup> added = new HashMap<>();
