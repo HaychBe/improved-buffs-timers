@@ -2,7 +2,7 @@
 
 Each version of Improved Buffs & Timers and what changed in it. The version number is also on the plugin's entry in the Plugin Hub.
 
-## 1.1.0 (not released yet)
+## 1.1.0 (pre-release)
 
 - Groups can be set to show only at chosen places: anywhere you stand and click a button, or a raid.
 - Groups placed by a saved or pasted setup keep their distance from the window's edges or centre when the window changes size. Before, they stayed measured from the top left until you dragged them.
