@@ -104,7 +104,7 @@ public class GroupManager
 	{
 		final String json = configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, GROUPS_KEY);
 		model = GroupStore.fromJson(gson, json, this::legacyStyle);
-		feed.setShown((id, category) -> model.isShown(id, category));
+		feed.setShown(this::isShown);
 		disabled = loadDisabled();
 		feed.setDisabled(disabled);
 		for (EffectGroup group : model.getGroups())
@@ -200,15 +200,18 @@ public class GroupManager
 	 * @param region  the map square the player is in (the one an instance was copied from), or
 	 *                negative when not in the game
 	 * @param signals the built-in places the game itself says the player is in
+	 * @return true when the player has moved to another map square
 	 */
-	public void setLocation(int region, Set<BuiltInPlace> signals)
+	public synchronized boolean setLocation(int region, Set<BuiltInPlace> signals)
 	{
-		if (region != this.region || !signals.equals(this.signals))
+		final boolean moved = region != this.region;
+		if (moved || !signals.equals(this.signals))
 		{
 			this.region = region;
 			this.signals = signals;
 			refreshPlaces();
 		}
+		return moved;
 	}
 
 	/** The map square the player is in, or negative when not in the game. */
@@ -223,7 +226,17 @@ public class GroupManager
 		return group.getPlaces().isEmpty() || atTheirPlace.contains(group.getId());
 	}
 
-	private void refreshPlaces()
+	/** True when some group is drawing the effect just now, or would if the effect were active. */
+	boolean isShown(String effectId, EffectCategory category)
+	{
+		return model.isShown(effectId, category, group -> layoutMode || isAtPlace(group));
+	}
+
+	/**
+	 * Works out again which groups are at their place. The panel and the game each call this from
+	 * their own thread; one at a time, so that neither can leave behind an answer for the place before.
+	 */
+	private synchronized void refreshPlaces()
 	{
 		final int here = region;
 		final Set<BuiltInPlace> now = signals;
@@ -247,6 +260,8 @@ public class GroupManager
 		}
 		claimed = taken.isEmpty() ? Collections.emptySet() : taken;
 		atTheirPlace = active.isEmpty() ? Collections.emptySet() : active;
+		// A potion is only shown on a stat's row while a group is drawing that row
+		feed.invalidate();
 	}
 
 	public void setPlaces(EffectGroup group, GroupPlaces places)
@@ -774,6 +789,7 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		testStart = 0;
 		samples.clear();
 		layoutMode = on;
+		feed.invalidate();
 	}
 
 	public EffectGroup createGroup(String name)

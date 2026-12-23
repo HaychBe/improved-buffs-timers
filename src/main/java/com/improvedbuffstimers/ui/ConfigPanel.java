@@ -122,6 +122,8 @@ public class ConfigPanel extends PluginPanel
 	private final Set<String> lookOpen = new HashSet<>();
 	/** Groups whose places are showing. */
 	private final Set<String> placesOpen = new HashSet<>();
+	/** Updates the name of each area on show, to mark the one the player is in. */
+	private final List<Runnable> areaNames = new ArrayList<>();
 	/** Stands for following the plugin's settings, in a list of choices. */
 	private static final String USUAL = "Same as the others";
 	private final JPanel noteRow;
@@ -329,9 +331,16 @@ public class ConfigPanel extends PluginPanel
 		revalidate();
 	}
 
+	/** Call when the player has moved to another part of the map. Must run on the Swing thread. */
+	public void locationChanged()
+	{
+		areaNames.forEach(Runnable::run);
+	}
+
 	private void rebuildList()
 	{
 		list.removeAll();
+		areaNames.clear();
 
 		final String query = search.getText().trim().toLowerCase(Locale.ROOT);
 		final boolean searching = !query.isEmpty();
@@ -1209,7 +1218,6 @@ public class ConfigPanel extends PluginPanel
 	private void addPlaceRows(JPanel card, EffectGroup group)
 	{
 		final GroupPlaces places = group.getPlaces();
-		final int here = groups.currentRegion();
 
 		card.add(Box.createVerticalStrut(4));
 		if (places.isEmpty())
@@ -1218,14 +1226,18 @@ public class ConfigPanel extends PluginPanel
 		}
 		for (BuiltInPlace place : places.getBuiltIns())
 		{
-			card.add(left(placeRow(place.toString(), () -> groups.setPlaces(group, group.getPlaces().withBuiltIn(place, false)))));
+			card.add(left(placeRow(text(place.toString(), ColorScheme.LIGHT_GRAY_COLOR), () -> groups.setPlaces(group, group.getPlaces().withBuiltIn(place, false)))));
 		}
 		int n = 0;
 		for (int square : places.getRegions())
 		{
 			n++;
 			// The number is only there to tell areas apart; it is the game's own number for that piece of the map
-			final String name = "Area " + n + (square == here ? " (you are here)" : "");
+			final String area = "Area " + n;
+			final JLabel name = text(area, ColorScheme.LIGHT_GRAY_COLOR);
+			final Runnable update = () -> name.setText(area + (groups.currentRegion() == square ? " (you are here)" : ""));
+			update.run();
+			areaNames.add(update);
 			final JPanel row = placeRow(name, () -> groups.setPlaces(group, group.getPlaces().withRegion(square, false)));
 			row.setToolTipText("Map square " + square);
 			card.add(left(row));
@@ -1292,11 +1304,11 @@ public class ConfigPanel extends PluginPanel
 		}
 	}
 
-	private JPanel placeRow(String name, Runnable remove)
+	private JPanel placeRow(JLabel name, Runnable remove)
 	{
 		final JPanel row = new JPanel(new BorderLayout(4, 0));
 		row.setOpaque(false);
-		row.add(text(name, ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.CENTER);
+		row.add(name, BorderLayout.CENTER);
 		final JButton button = small("Remove");
 		button.addActionListener(e ->
 		{

@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import javax.annotation.Nullable;
 
 /**
@@ -121,12 +122,16 @@ public class GroupModel
 		return !isHome(group, effectId, category) && owns(group, effectId, category);
 	}
 
-	/** True when any group showing the effect is one that draws. */
-	public boolean isShown(String effectId, EffectCategory category)
+	/**
+	 * True when any group showing the effect is one that draws.
+	 *
+	 * @param showing whether a group that is not hidden shows just now, such as for being at its place
+	 */
+	public boolean isShown(String effectId, EffectCategory category, Predicate<EffectGroup> showing)
 	{
 		for (EffectGroup group : groups)
 		{
-			if (group.getStyle() != GroupStyle.HIDDEN && owns(group, effectId, category))
+			if (group.getStyle() != GroupStyle.HIDDEN && owns(group, effectId, category) && showing.test(group))
 			{
 				return true;
 			}

@@ -75,11 +75,11 @@ public class EffectCopiesTest
 		final GroupModel model = GroupModel.defaults();
 		final EffectGroup boss = model.create("Boss", GroupStyle.BARS);
 		model.find("buffs").setStyle(GroupStyle.HIDDEN);
-		assertFalse(model.isShown("STAMINA", BUFF));
+		assertFalse(model.isShown("STAMINA", BUFF, g -> true));
 
 		model.setAlso("STAMINA", BUFF, boss.getId(), true);
-		assertTrue(model.isShown("STAMINA", BUFF));
-		assertFalse(model.isShown("ANTIFIRE", BUFF));
+		assertTrue(model.isShown("STAMINA", BUFF, g -> true));
+		assertFalse(model.isShown("ANTIFIRE", BUFF, g -> true));
 	}
 
 	@Test

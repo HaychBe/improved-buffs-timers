@@ -24,9 +24,9 @@ import com.improvedbuffstimers.ui.ConfigPanel;
 import com.improvedbuffstimers.ui.Icons;
 import java.awt.Color;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
@@ -34,9 +34,11 @@ import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Player;
+import net.runelite.api.SoundEffectVolume;
+import net.runelite.api.WorldEntity;
+import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
-import net.runelite.api.SoundEffectVolume;
 import net.runelite.api.events.ActorDeath;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
@@ -82,8 +84,6 @@ import net.runelite.client.ui.overlay.components.ComponentConstants;
 public class ImprovedBuffsTimersPlugin extends Plugin
 {
 	private static final int MIN_TEXT_SIZE = 8;
-	/** The Theatre of Blood party state from which the player is inside the raid. */
-	private static final int TOB_INSIDE = 2;
 	/** Alerts still fire, in the last second, when the colour warning is set to 0. */
 	private static final long MIN_ALERT_MILLIS = 1000;
 
@@ -233,23 +233,41 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		final Player player = client.getLocalPlayer();
 		if (player != null)
 		{
-			final LocalPoint local = player.getLocalLocation();
+			final LocalPoint local = inMainWorld(player.getLocalLocation());
 			if (local != null)
 			{
 				// In an instance this is the square it was copied from, the same for everyone's copy
 				region = WorldPoint.fromLocalInstance(client, local).getRegionID();
 			}
 		}
-		final Set<BuiltInPlace> signals = EnumSet.noneOf(BuiltInPlace.class);
-		if (client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON) == 1)
+		setLocation(region, BuiltInPlace.signalled(client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON),
+			client.getVarbitValue(VarbitID.TOB_CLIENT_PARTYSTATUS), client.getTopLevelWorldView().isInstance()));
+	}
+
+	/** A boat's deck is a little map of its own; this gives where on the main map someone aboard is. */
+	@Nullable
+	private LocalPoint inMainWorld(@Nullable LocalPoint point)
+	{
+		if (point == null || point.getWorldView() == WorldView.TOPLEVEL)
 		{
-			signals.add(BuiltInPlace.CHAMBERS_OF_XERIC);
+			return point;
 		}
-		if (client.getVarbitValue(VarbitID.TOB_CLIENT_PARTYSTATUS) >= TOB_INSIDE)
+		final WorldEntity boat = client.getTopLevelWorldView().worldEntities().byIndex(point.getWorldView());
+		return boat != null ? boat.transformToMainWorld(point) : null;
+	}
+
+	private void setLocation(int region, Set<BuiltInPlace> signals)
+	{
+		if (groups.setLocation(region, signals))
 		{
-			signals.add(BuiltInPlace.THEATRE_OF_BLOOD);
+			SwingUtilities.invokeLater(() ->
+			{
+				if (panel != null)
+				{
+					panel.locationChanged();
+				}
+			});
 		}
-		groups.setLocation(region, signals);
 	}
 
 	@Subscribe
@@ -258,7 +276,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		tzhaar.onGameStateChanged(event.getGameState());
 		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
 		{
-			groups.setLocation(-1, Collections.emptySet());
+			setLocation(-1, Collections.emptySet());
 		}
 		if (event.getGameState() == GameState.LOADING)
 		{

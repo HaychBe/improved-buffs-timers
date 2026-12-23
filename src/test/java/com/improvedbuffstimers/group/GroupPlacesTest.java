@@ -1,6 +1,9 @@
 package com.improvedbuffstimers.group;
 
 import com.google.gson.Gson;
+import com.improvedbuffstimers.effect.EffectCategory;
+import com.improvedbuffstimers.effect.EffectFeed;
+import com.improvedbuffstimers.overlay.RenderOptions;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
@@ -52,10 +55,68 @@ public class GroupPlacesTest
 	{
 		final GroupPlaces places = GroupPlaces.NONE.withBuiltIn(BuiltInPlace.TOMBS_OF_AMASCUT, true);
 
-		assertTrue(places.matches(14160, NO_SIGNALS));
-		assertTrue(places.matches(15696, NO_SIGNALS));
+		// Nexus, the four paths, both Wardens rooms and the chest room
+		for (int room : new int[]{14160, 15698, 15700, 14162, 14164, 15186, 15188, 14674, 14676, 15184, 15696, 14672})
+		{
+			assertTrue(places.matches(room, NO_SIGNALS));
+		}
 		// The lobby outside is not the raid
 		assertFalse(places.matches(13454, NO_SIGNALS));
+	}
+
+	@Test
+	public void theGamesValuesSayWhichRaidThePlayerIsIn()
+	{
+		assertTrue(BuiltInPlace.signalled(0, 0, false).isEmpty());
+		assertEquals(EnumSet.of(BuiltInPlace.CHAMBERS_OF_XERIC), BuiltInPlace.signalled(1, 0, true));
+		// In a party that has not started
+		assertTrue(BuiltInPlace.signalled(0, 1, false).isEmpty());
+		// The party has started, but this player is still in the lobby
+		assertTrue(BuiltInPlace.signalled(0, 2, false).isEmpty());
+		assertEquals(EnumSet.of(BuiltInPlace.THEATRE_OF_BLOOD), BuiltInPlace.signalled(0, 2, true));
+		// Died and watching
+		assertEquals(EnumSet.of(BuiltInPlace.THEATRE_OF_BLOOD), BuiltInPlace.signalled(0, 3, true));
+	}
+
+	private static GroupManager manager()
+	{
+		return new GroupManager(null, null, null, null, new EffectFeed(null, null), null, new RenderOptions(), null, null);
+	}
+
+	private static EffectGroup group(GroupManager manager, String id)
+	{
+		return manager.getGroups().stream().filter(g -> g.getId().equals(id)).findFirst().get();
+	}
+
+	@Test
+	public void aGroupShowsOnlyWhileThePlayerIsAtItsPlace()
+	{
+		final GroupManager manager = manager();
+		final EffectGroup boosts = group(manager, "boosts");
+		boosts.setPlaces(GroupPlaces.NONE.withRegion(VORKATH, true));
+
+		assertTrue(manager.setLocation(VORKATH, NO_SIGNALS));
+		assertFalse(manager.setLocation(VORKATH, NO_SIGNALS));
+		assertTrue(manager.isAtPlace(boosts));
+		assertTrue(manager.setLocation(12850, NO_SIGNALS));
+		assertFalse(manager.isAtPlace(boosts));
+		assertTrue(manager.isAtPlace(group(manager, "buffs")));
+	}
+
+	@Test
+	public void aStatRowInAGroupAwayFromItsPlaceDoesNotCountAsShown()
+	{
+		// Otherwise a potion would be shown on that row, which nothing draws, and so nowhere at all
+		final GroupManager manager = manager();
+		group(manager, "boosts").setPlaces(GroupPlaces.NONE.withRegion(VORKATH, true));
+
+		manager.setLocation(VORKATH, NO_SIGNALS);
+		assertTrue(manager.isShown("BOOST_RANGED", EffectCategory.BOOST));
+		manager.setLocation(12850, NO_SIGNALS);
+		assertFalse(manager.isShown("BOOST_RANGED", EffectCategory.BOOST));
+		// Layout mode draws every group wherever the player is
+		manager.setLayoutMode(true);
+		assertTrue(manager.isShown("BOOST_RANGED", EffectCategory.BOOST));
 	}
 
 	@Test
