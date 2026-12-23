@@ -1,6 +1,6 @@
 # Change how a group looks
 
-Each group has its own look, set on its card in the side panel. **Style** is on the card itself; everything else is under **Appearance**. Turn on **Layout mode** first so you can see the changes as you make them.
+Each group has its own look. Open the group in the side panel, then click **Appearance** at the bottom. Turn on **Layout mode** first so you can see the changes as you make them.
 
 ![A group card open in the side panel, showing Style, Order, Grows and Per row](images/group-card.png)
 
@@ -41,7 +41,7 @@ Click **Settings** at the top of the panel for colours, font, text size, icon an
 
 ## Give one group its own look
 
-Every group normally follows the settings above. To make one group different, open its card, then **Appearance**. Under the order and growth direction you will find:
+Every group normally follows the settings above. To make one group different, open it, then **Appearance**. Under the order and growth direction you will find:
 
 | Option | What it changes |
 |---|---|

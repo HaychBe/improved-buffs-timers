@@ -2,7 +2,7 @@
 
 Use a group of your own when you want some effects somewhere else on screen, or drawn in a different style from the rest.
 
-A group shows exactly what is listed on its card, and an effect can be in as many groups as you like.
+A group shows exactly the effects listed in it, and an effect can be in as many groups as you like.
 
 ## Create a group
 
@@ -16,14 +16,14 @@ The effects you tick are added to the new group and stay in the groups they were
 
 ## Change what is in a group
 
-Open the group's card in the side panel.
+Click the group in the side panel to open it.
 
 - **Add**: click **Add effects**, tick what you want, then click **Done**.
 - **Remove**: click the cross beside an effect. It leaves that group only; your other groups keep it.
 
 To see or change every group an effect is in at once, click the three dots beside it and open **Show in**.
 
-An effect you take out of its last group is listed under **Turned off** at the end of the panel. See [Hide what you don't want](hiding-effects.md).
+An effect you take out of its last group is listed under **Turned off**, below your groups. See [Hide what you don't want](hiding-effects.md).
 
 Alerts and bar colours belong to the effect, so they are the same in every group it shows in.
 
@@ -33,7 +33,7 @@ Click the three dots beside the effect and choose **Pop out on its own**. It mov
 
 ## Rename or delete a group
 
-Click the three dots on the group's own header.
+Open the group and click the three dots beside its name.
 
 Any group can be deleted, including the four you start with, as long as one is left. What happens to its effects:
 
@@ -46,7 +46,7 @@ To get the starting groups back, use **Reset to defaults** in the **Share** menu
 ## Example: a bossing group
 
 1. Click **New group**, call it "Bossing" and tick overload, your divine potions and Vengeance.
-2. On its card, set **Style** to **Icon grid**. Open **Appearance** and set **Order** to **Least time left first**.
+2. In the group, open **Appearance**. Set **Style** to **Icon grid** and **Order** to **Least time left first**.
 3. If you don't want those effects in your everyday groups as well, click the cross beside them there.
 4. Drag the group next to your prayer orb.
 

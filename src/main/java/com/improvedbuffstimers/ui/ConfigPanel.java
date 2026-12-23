@@ -44,9 +44,9 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -55,6 +55,7 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import javax.annotation.Nullable;
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -76,6 +77,7 @@ import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.swing.JToggleButton;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
@@ -88,9 +90,9 @@ import net.runelite.client.ui.components.colorpicker.ColorPickerManager;
 import net.runelite.client.ui.components.colorpicker.RuneliteColorPicker;
 
 /**
- * The side panel. The top holds layout mode, a shortcut to the settings screen and a search
- * box; below it each group is a card that opens to show its options and its effects. A group shows
- * exactly the effects listed in it, and those in no group are listed at the end as turned off.
+ * The side panel. The top holds layout mode and a shortcut to the settings screen. Below that is
+ * one screen at a time: the list of groups, one group, the tick list for adding effects to a group,
+ * or the effects that are turned off. A group shows exactly the effects listed in it.
  */
 public class ConfigPanel extends PluginPanel
 {
@@ -99,6 +101,9 @@ public class ConfigPanel extends PluginPanel
 	private static final String NO_SETUP = "Not saved";
 	private static final int EFFECT_ICON_SIZE = 16;
 	private static final int LABEL_WIDTH = 52;
+	/** Lists of effects longer than this scroll by themselves, so that what is under them stays in reach. */
+	private static final int EFFECT_LIST_HEIGHT = 260;
+	private static final int PICKER_HEIGHT = 380;
 	private static final int ICON_REPAINT_DELAY_MILLIS = 800;
 
 	private static final Color ACCENT_BUFF = new Color(190, 150, 45);
@@ -119,12 +124,19 @@ public class ConfigPanel extends PluginPanel
 	private final BooleanSupplier coreTimersEnabled;
 	private final Runnable openSettings;
 
-	private final Set<String> expanded = new HashSet<>();
-	/** Groups whose appearance options are showing. */
-	private final Set<String> appearanceOpen = new HashSet<>();
-	/** Groups that effects are being added to. */
-	private final Set<String> picking = new HashSet<>();
-	private boolean turnedOffOpen;
+	private enum Screen
+	{
+		LIST, GROUP, ADD_EFFECTS, TURNED_OFF
+	}
+
+	private Screen screen = Screen.LIST;
+	/** The id of the group that is open, on the screens that are about one group. */
+	@Nullable
+	private String openGroup;
+	private boolean appearanceOpen;
+	/** The open group's list of effects, when it is long enough to scroll by itself. */
+	@Nullable
+	private JScrollPane effectScroll;
 	/** Updates each piece of text on show that depends on where the player is. */
 	private final List<Runnable> placeTexts = new ArrayList<>();
 	/** Stands for following the plugin's settings, in a list of choices. */
@@ -133,6 +145,8 @@ public class ConfigPanel extends PluginPanel
 	private final JToggleButton layoutButton = new JToggleButton();
 	private final JPanel hintRow;
 	private final IconTextField search = new IconTextField();
+	/** What belongs to the list of groups only: the search box, the setups and the buttons for groups. */
+	private final JPanel listTop = new JPanel();
 	private final JPanel list = new JPanel();
 	private final JComboBox<String> setups = new JComboBox<>();
 	/** Set while the list of setups is being filled in, so that doing so does not count as choosing one. */
@@ -251,9 +265,11 @@ public class ConfigPanel extends PluginPanel
 				rebuildList();
 			}
 		});
-		root.add(left(spaced(search, 10)));
+		listTop.setLayout(new BoxLayout(listTop, BoxLayout.Y_AXIS));
+		listTop.setOpaque(false);
+		listTop.add(left(spaced(search, 10)));
 
-		root.add(left(spaced(text("SETUP", ColorScheme.LIGHT_GRAY_COLOR), 4)));
+		listTop.add(left(spaced(text("SETUP", ColorScheme.LIGHT_GRAY_COLOR), 4)));
 		final JPanel setupRow = new JPanel(new BorderLayout(4, 0));
 		setupRow.setOpaque(false);
 		setups.setPrototypeDisplayValue(NO_SETUP);
@@ -272,7 +288,7 @@ public class ConfigPanel extends PluginPanel
 		setupMenu.setToolTipText("Save, rename, delete or share setups");
 		setupMenu.addActionListener(e -> setupMenu().show(setupMenu, 0, setupMenu.getHeight()));
 		setupRow.add(setupMenu, BorderLayout.EAST);
-		root.add(left(spaced(setupRow, 10)));
+		listTop.add(left(spaced(setupRow, 10)));
 
 		final JPanel groupsHeader = new JPanel(new BorderLayout());
 		groupsHeader.setOpaque(false);
@@ -288,7 +304,8 @@ public class ConfigPanel extends PluginPanel
 		headerButtons.add(shareButton);
 		headerButtons.add(create);
 		groupsHeader.add(headerButtons, BorderLayout.EAST);
-		root.add(left(spaced(groupsHeader, 6)));
+		listTop.add(left(spaced(groupsHeader, 6)));
+		root.add(left(listTop));
 
 		list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
 		list.setOpaque(false);
@@ -337,6 +354,63 @@ public class ConfigPanel extends PluginPanel
 		list.removeAll();
 		placeTexts.clear();
 
+		final EffectGroup group = findOpenGroup();
+		if (group == null && screen != Screen.TURNED_OFF)
+		{
+			// Also when the open group has gone, such as after another setup was loaded
+			screen = Screen.LIST;
+		}
+		listTop.setVisible(screen == Screen.LIST);
+		switch (screen)
+		{
+			case GROUP:
+				addGroupScreen(group);
+				break;
+			case ADD_EFFECTS:
+				addEffectsScreen(group);
+				break;
+			case TURNED_OFF:
+				addTurnedOffScreen();
+				break;
+			default:
+				addGroupList();
+				break;
+		}
+
+		list.revalidate();
+		list.repaint();
+		iconRepaint.restart();
+	}
+
+	@Nullable
+	private EffectGroup findOpenGroup()
+	{
+		for (EffectGroup group : groups.getGroups())
+		{
+			if (group.getId().equals(openGroup))
+			{
+				return group;
+			}
+		}
+		return null;
+	}
+
+	/** Goes to another screen, starting at its top. */
+	private void go(Screen to, @Nullable EffectGroup group)
+	{
+		screen = to;
+		openGroup = group != null ? group.getId() : null;
+		effectScroll = null;
+		rebuildList();
+		final JScrollPane scroll = getScrollPane();
+		if (scroll != null)
+		{
+			scroll.getVerticalScrollBar().setValue(0);
+		}
+	}
+
+	private void addGroupList()
+	{
 		final String query = search.getText().trim().toLowerCase(Locale.ROOT);
 		final boolean searching = !query.isEmpty();
 
@@ -354,7 +428,7 @@ public class ConfigPanel extends PluginPanel
 					continue;
 				}
 			}
-			(group.getPlaces().isEmpty() ? everywhere : atPlaces).add(card(group, effects, total, searching));
+			(group.getPlaces().isEmpty() ? everywhere : atPlaces).add(groupCard(group, effects, total, searching));
 		}
 		final List<CatalogEntry> off = groups.turnedOff();
 		if (searching)
@@ -362,74 +436,169 @@ public class ConfigPanel extends PluginPanel
 			off.removeIf(entry -> !EffectPicker.matches(entry.getName(), query));
 		}
 
-		// With no group at a place there is nothing to tell apart, so the headings would only be in the way
-		addCards(atPlaces.isEmpty() ? null : "Show everywhere", everywhere);
+		addCards("Show everywhere", everywhere);
 		addCards("Show at a place", atPlaces);
 		if (!off.isEmpty())
 		{
-			list.add(left(turnedOffCard(off, searching)));
+			final JPanel card = card(null);
+			if (searching)
+			{
+				addTurnedOffRows(card, off);
+			}
+			else
+			{
+				final JPanel header = new JPanel(new BorderLayout(6, 0));
+				header.setOpaque(false);
+				header.add(text(effectCount(off.size()) + ", not in any group", ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.CENTER);
+				header.add(new JLabel(new ChevronIcon(false)), BorderLayout.EAST);
+				card.add(left(header));
+				opens(card, () -> go(Screen.TURNED_OFF, null));
+			}
+			addCards("Turned off", Collections.singletonList(card));
 		}
 		if (searching && everywhere.isEmpty() && atPlaces.isEmpty() && off.isEmpty())
 		{
 			list.add(left(text("No effects match.", ColorScheme.LIGHT_GRAY_COLOR)));
 		}
-
-		list.revalidate();
-		list.repaint();
-		iconRepaint.restart();
 	}
 
-	private void addCards(@Nullable String heading, List<Component> cards)
+	private void addCards(String heading, List<Component> cards)
 	{
 		if (cards.isEmpty())
 		{
 			return;
 		}
-		if (heading != null)
-		{
-			list.add(left(spaced(text(heading, ColorScheme.LIGHT_GRAY_COLOR), 4)));
-		}
+		list.add(left(spaced(text(heading, ColorScheme.LIGHT_GRAY_COLOR), 4)));
 		for (Component card : cards)
 		{
 			list.add(left(card));
 			list.add(Box.createVerticalStrut(6));
 		}
+		list.add(Box.createVerticalStrut(4));
 	}
 
-	/** The effects that no group shows, each with a way back. */
-	private JPanel turnedOffCard(List<CatalogEntry> off, boolean searching)
+	/** A group in the list. Clicking it opens the group; while searching, the effects that match are listed on it. */
+	private JPanel groupCard(EffectGroup group, List<CatalogEntry> effects, int total, boolean searching)
 	{
-		final boolean open = searching || turnedOffOpen;
+		final boolean hidden = group.getStyle() == GroupStyle.HIDDEN;
+		final JPanel card = card(accent(group));
+
+		final JPanel titles = new JPanel();
+		titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
+		titles.setOpaque(false);
+		final JLabel name = new JLabel(group.getName());
+		name.setFont(FontManager.getRunescapeBoldFont());
+		name.setForeground(hidden ? ColorScheme.LIGHT_GRAY_COLOR : Color.WHITE);
+		titles.add(name);
+		final String summary = (hidden ? "Hidden, " : "")
+			+ (group.getPlaces().isEmpty() ? "" : placesSummary(group.getPlaces()) + ", ") + effectCount(total);
+		titles.add(text(summary, ColorScheme.LIGHT_GRAY_COLOR));
+		final JPanel header = new JPanel(new BorderLayout(6, 0));
+		header.setOpaque(false);
+		header.add(titles, BorderLayout.CENTER);
+		header.add(new JLabel(new ChevronIcon(false)), BorderLayout.EAST);
+		card.add(left(header));
+
+		if (searching)
+		{
+			card.add(Box.createVerticalStrut(4));
+			for (CatalogEntry entry : effects)
+			{
+				card.add(left(effectRow(entry, group)));
+			}
+		}
+		opens(card, () -> go(Screen.GROUP, group));
+		return card;
+	}
+
+	/** @param accent the colour down the left edge, or null for none */
+	private static JPanel card(@Nullable Color accent)
+	{
 		final JPanel card = new JPanel();
 		card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
 		card.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-		card.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 6));
+		card.setBorder(accent == null ? BorderFactory.createEmptyBorder(6, 10, 6, 6) : BorderFactory.createCompoundBorder(
+			BorderFactory.createMatteBorder(0, 3, 0, 0, accent),
+			BorderFactory.createEmptyBorder(6, 7, 6, 6)));
+		return card;
+	}
 
-		final JPanel header = new JPanel(new BorderLayout(6, 0));
-		header.setOpaque(false);
-		header.add(new JLabel(new ChevronIcon(open)), BorderLayout.WEST);
-		header.add(text("Turned off: " + effectCount(off.size()), ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.CENTER);
-		header.setToolTipText("Effects that are in none of your groups");
-		if (!searching)
+	/** Makes a whole card a way to somewhere else. */
+	private static void opens(JPanel card, Runnable action)
+	{
+		card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		card.addMouseListener(new MouseAdapter()
 		{
-			header.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-			header.addMouseListener(new MouseAdapter()
+			@Override
+			public void mousePressed(MouseEvent e)
 			{
-				@Override
-				public void mousePressed(MouseEvent e)
+				if (SwingUtilities.isLeftMouseButton(e))
 				{
-					turnedOffOpen = !turnedOffOpen;
-					rebuildList();
+					action.run();
 				}
-			});
-		}
-		card.add(left(header));
-		if (!open)
-		{
-			return card;
-		}
+			}
 
-		card.add(Box.createVerticalStrut(6));
+			@Override
+			public void mouseEntered(MouseEvent e)
+			{
+				card.setBackground(ColorScheme.DARKER_GRAY_HOVER_COLOR);
+			}
+
+			@Override
+			public void mouseExited(MouseEvent e)
+			{
+				card.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+			}
+		});
+	}
+
+	/** The top of every screen but the list: a way back, and what the screen is about. */
+	private void addScreenTop(String backTo, Runnable back, String title, @Nullable JComponent end)
+	{
+		final JButton button = small("Back to " + backTo);
+		button.setHorizontalAlignment(SwingConstants.LEFT);
+		button.setIcon(new BackIcon());
+		button.addActionListener(e -> back.run());
+		list.add(left(spaced(button, 10)));
+
+		final JPanel row = new JPanel(new BorderLayout(6, 0));
+		row.setOpaque(false);
+		final JLabel name = new JLabel(title);
+		name.setFont(FontManager.getRunescapeBoldFont());
+		name.setForeground(Color.WHITE);
+		name.setMinimumSize(new Dimension(0, name.getPreferredSize().height));
+		row.add(name, BorderLayout.CENTER);
+		if (end != null)
+		{
+			row.add(end, BorderLayout.EAST);
+		}
+		list.add(left(spaced(row, 10)));
+	}
+
+	private void addHeading(String heading)
+	{
+		list.add(left(spaced(text(heading, ColorScheme.LIGHT_GRAY_COLOR), 4)));
+	}
+
+	// ---- turned off effects ----
+
+	private void addTurnedOffScreen()
+	{
+		addScreenTop("your groups", () -> go(Screen.LIST, null), "Turned off", null);
+		final List<CatalogEntry> off = groups.turnedOff();
+		if (off.isEmpty())
+		{
+			list.add(left(text(wrap("Nothing is turned off. Every effect is in at least one of your groups.", 165), ColorScheme.LIGHT_GRAY_COLOR)));
+			return;
+		}
+		addHeading("Not in any of your groups");
+		final JPanel card = card(null);
+		addTurnedOffRows(card, off);
+		list.add(left(card));
+	}
+
+	private void addTurnedOffRows(JPanel card, List<CatalogEntry> off)
+	{
 		for (CatalogEntry entry : off)
 		{
 			final JButton on = small("Turn on");
@@ -448,7 +617,6 @@ public class ConfigPanel extends PluginPanel
 			});
 			card.add(left(row(entry, on)));
 		}
-		return card;
 	}
 
 	private JPopupMenu addToMenu(CatalogEntry entry)
@@ -484,8 +652,7 @@ public class ConfigPanel extends PluginPanel
 			return;
 		}
 		final String name = cleanName(form.typedName());
-		expanded.add(groups.createGroup(name != null ? name : "New group", form.places(), form.effects()).getId());
-		rebuildList();
+		go(Screen.GROUP, groups.createGroup(name != null ? name : "New group", form.places(), form.effects()));
 	}
 
 	private void notInGame()
@@ -493,183 +660,130 @@ public class ConfigPanel extends PluginPanel
 		JOptionPane.showMessageDialog(this, "Log in and stand at the place first.", "Improved Buffs & Timers", JOptionPane.INFORMATION_MESSAGE);
 	}
 
-	// ---- group card ----
+	// ---- one group ----
 
-	private JPanel card(EffectGroup group, List<CatalogEntry> shown, int total, boolean searching)
+	private void addGroupScreen(EffectGroup group)
 	{
-		final boolean open = searching || expanded.contains(group.getId());
-		final boolean hidden = group.getStyle() == GroupStyle.HIDDEN;
-
-		final JPanel card = new JPanel();
-		card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-		card.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-		card.setBorder(BorderFactory.createCompoundBorder(
-			BorderFactory.createMatteBorder(0, 3, 0, 0, accent(group)),
-			BorderFactory.createEmptyBorder(6, 7, 6, 6)));
-
-		// Header: click anywhere on it to open or close the card
-		final JPanel header = new JPanel(new BorderLayout(6, 0));
-		header.setOpaque(false);
-		header.add(new JLabel(new ChevronIcon(open)), BorderLayout.WEST);
-
-		final JPanel titles = new JPanel();
-		titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
-		titles.setOpaque(false);
-		final JLabel name = new JLabel(group.getName());
-		name.setFont(FontManager.getRunescapeBoldFont());
-		name.setForeground(hidden ? ColorScheme.LIGHT_GRAY_COLOR : Color.WHITE);
-		titles.add(name);
-		final String summary = searching
-			? shown.size() + (shown.size() == 1 ? " match" : " matches")
-			: (hidden ? "Hidden, " : "") + (group.getPlaces().isEmpty() ? "" : placesSummary(group.getPlaces()) + ", ") + effectCount(total);
-		final JLabel about = text(summary, ColorScheme.LIGHT_GRAY_COLOR);
-		about.setToolTipText(summary);
-		// Lets a long one be cut short instead of pushing the menu button off the card
-		about.setMinimumSize(new Dimension(0, about.getPreferredSize().height));
-		titles.add(about);
-		header.add(titles, BorderLayout.CENTER);
-
 		final JButton menu = iconButton(new DotsIcon());
-		menu.setToolTipText("Rename or delete this group");
+		menu.setToolTipText("Rename, copy or delete this group");
 		menu.addActionListener(e -> groupMenu(group).show(menu, 0, menu.getHeight()));
-		final JPanel menuHolder = new JPanel(new BorderLayout());
-		menuHolder.setOpaque(false);
-		menuHolder.add(menu, BorderLayout.NORTH);
-		header.add(menuHolder, BorderLayout.EAST);
+		addScreenTop("your groups", () -> go(Screen.LIST, null), group.getName(), menu);
 
-		if (!searching)
+		addHeading("Shows at");
+		addPlaceRows(group);
+		if (group.getStyle() == GroupStyle.HIDDEN)
 		{
-			header.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-			header.addMouseListener(new MouseAdapter()
-			{
-				@Override
-				public void mousePressed(MouseEvent e)
-				{
-					if (!expanded.remove(group.getId()))
-					{
-						expanded.add(group.getId());
-					}
-					rebuildList();
-				}
-			});
+			list.add(left(spaced(text(wrap("This group is hidden. To see it, choose another style under Appearance.", 165),
+				ColorScheme.PROGRESS_INPROGRESS_COLOR), 6)));
 		}
-		card.add(left(header));
-
-		if (!open)
+		else
 		{
-			return card;
+			addTakenNote(group);
 		}
+		list.add(Box.createVerticalStrut(10));
 
-		if (!searching)
+		final List<CatalogEntry> effects = groups.effectsIn(group);
+		addHeading("Effects in this group" + (effects.isEmpty() ? "" : " (" + effects.size() + ")"));
+		addEffectList(group, effects);
+		list.add(Box.createVerticalStrut(4));
+		final JButton add = wide("Add effects", new PlusIcon());
+		add.setToolTipText("Choose what this group shows. Your other groups are not changed.");
+		add.addActionListener(e -> go(Screen.ADD_EFFECTS, group));
+		list.add(left(add));
+		list.add(Box.createVerticalStrut(14));
+
+		final JButton appearance = wide("Appearance: " + group.getStyle(), new ChevronIcon(appearanceOpen));
+		appearance.setToolTipText("Its style, the order of its effects, which way it grows, and a font, colours and sizes of its own");
+		appearance.addActionListener(e ->
 		{
-			card.add(Box.createVerticalStrut(8));
-			addPlaceRows(card, group);
-			if (!hidden)
-			{
-				addTakenNote(card, group);
-			}
-
-			card.add(Box.createVerticalStrut(4));
-			final JComboBox<GroupStyle> style = new JComboBox<>(GroupStyle.values());
-			style.setSelectedItem(group.getStyle());
-			style.setFocusable(false);
-			style.addActionListener(e ->
-			{
-				groups.setStyle(group, (GroupStyle) style.getSelectedItem());
-				// Some options only apply to one style
-				rebuildList();
-			});
-			card.add(left(labelled("Style", style)));
-
-			if (!hidden)
-			{
-				card.add(Box.createVerticalStrut(4));
-				final boolean appearance = appearanceOpen.contains(group.getId());
-				final JButton appearanceButton = small("Appearance");
-				appearanceButton.setIcon(new ChevronIcon(appearance));
-				appearanceButton.setToolTipText("The order of its effects, which way it grows, and a font, colours and sizes of its own");
-				appearanceButton.addActionListener(e ->
-				{
-					if (!appearanceOpen.remove(group.getId()))
-					{
-						appearanceOpen.add(group.getId());
-					}
-					rebuildList();
-				});
-				card.add(left(labelled("", appearanceButton)));
-				if (appearance)
-				{
-					addAppearanceRows(card, group);
-				}
-			}
-
-			card.add(Box.createVerticalStrut(8));
-			final JPanel divider = new JPanel();
-			divider.setBackground(ColorScheme.DARK_GRAY_COLOR);
-			divider.setPreferredSize(new Dimension(1, 1));
-			card.add(left(divider));
-
-			card.add(Box.createVerticalStrut(6));
-			final boolean adding = picking.contains(group.getId());
-			final JPanel effectsHeader = new JPanel(new BorderLayout());
-			effectsHeader.setOpaque(false);
-			effectsHeader.add(text(adding ? "Tick what to show" : "Effects", ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.WEST);
-			effectsHeader.add(adding ? doneButton(group) : addButton(group), BorderLayout.EAST);
-			card.add(left(effectsHeader));
-
-			if (adding)
-			{
-				// The list is not redrawn as boxes are ticked, so that it stays where the user has scrolled to
-				final EffectPicker picker = new EffectPicker(entry -> groups.isIn(group, entry), (entry, on) -> groups.setIn(group, entry, on));
-				card.add(Box.createVerticalStrut(4));
-				card.add(left(picker.searchBox()));
-				picker.setAlignmentX(Component.LEFT_ALIGNMENT);
-				card.add(picker);
-				// The list is long, so there is one at the end of it too
-				card.add(Box.createVerticalStrut(6));
-				card.add(left(doneButton(group)));
-				return card;
-			}
-		}
-
-		card.add(Box.createVerticalStrut(6));
-		if (shown.isEmpty())
-		{
-			card.add(left(text(wrap("Nothing here yet. Click Add effects to choose what it shows.", 150), ColorScheme.LIGHT_GRAY_COLOR)));
-		}
-		for (CatalogEntry entry : shown)
-		{
-			card.add(left(effectRow(entry, group)));
-		}
-		return card;
-	}
-
-	private JButton addButton(EffectGroup group)
-	{
-		final JButton button = small("Add effects");
-		button.setToolTipText("Choose what this group shows. Your other groups are not changed.");
-		button.addActionListener(e ->
-		{
-			picking.add(group.getId());
+			appearanceOpen = !appearanceOpen;
 			rebuildList();
 		});
-		return button;
+		list.add(left(appearance));
+		if (appearanceOpen)
+		{
+			final JPanel card = card(null);
+			addAppearanceRows(card, group);
+			list.add(left(card));
+		}
 	}
 
-	private JButton doneButton(EffectGroup group)
+	private void addEffectList(EffectGroup group, List<CatalogEntry> effects)
 	{
-		final JButton button = small("Done");
-		button.setToolTipText("Go back to the group's own list");
-		button.addActionListener(e ->
+		final JPanel card = card(null);
+		card.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 4));
+		if (effects.isEmpty())
 		{
-			picking.remove(group.getId());
-			rebuildList();
-		});
-		return button;
+			card.add(left(text("Nothing here yet.", ColorScheme.LIGHT_GRAY_COLOR)));
+		}
+		boolean first = true;
+		for (CatalogEntry entry : effects)
+		{
+			final JPanel row = effectRow(entry, group);
+			row.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createMatteBorder(first ? 0 : 1, 0, 0, 0, ColorScheme.DARK_GRAY_COLOR),
+				BorderFactory.createEmptyBorder(3, 0, 3, 0)));
+			card.add(left(row));
+			first = false;
+		}
+		if (card.getPreferredSize().height <= EFFECT_LIST_HEIGHT)
+		{
+			effectScroll = null;
+			list.add(left(card));
+			return;
+		}
+		// Taking an effect out draws the list again, which must not send the user back to its top
+		final int at = effectScroll != null ? effectScroll.getVerticalScrollBar().getValue() : 0;
+		final JScrollPane scroll = scrolling(card, EFFECT_LIST_HEIGHT);
+		effectScroll = scroll;
+		list.add(left(scroll));
+		SwingUtilities.invokeLater(() -> scroll.getVerticalScrollBar().setValue(at));
+	}
+
+	private void addEffectsScreen(EffectGroup group)
+	{
+		final Runnable done = () -> go(Screen.GROUP, group);
+		addScreenTop(group.getName(), done, "What should it show?", null);
+		// The list is not redrawn as boxes are ticked, so that it stays where the user has scrolled to
+		final EffectPicker picker = new EffectPicker(entry -> groups.isIn(group, entry), (entry, on) -> groups.setIn(group, entry, on));
+		list.add(left(picker.searchBox()));
+		list.add(Box.createVerticalStrut(4));
+		picker.setBorder(BorderFactory.createEmptyBorder(0, 6, 4, 4));
+		list.add(left(scrolling(picker, PICKER_HEIGHT)));
+		list.add(Box.createVerticalStrut(4));
+		final JButton button = wide("Done", null);
+		button.addActionListener(e -> done.run());
+		list.add(left(button));
+	}
+
+	private static JScrollPane scrolling(JComponent content, int height)
+	{
+		final JScrollPane scroll = new JScrollPane(content, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+		scroll.setBorder(BorderFactory.createEmptyBorder());
+		scroll.getViewport().setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		scroll.getVerticalScrollBar().setUnitIncrement(16);
+		// Without a width of its own, as the longest name would otherwise decide how wide the panel is
+		scroll.setPreferredSize(new Dimension(0, height));
+		return scroll;
 	}
 
 	private void addAppearanceRows(JPanel card, EffectGroup group)
 	{
+		final JComboBox<GroupStyle> style = new JComboBox<>(GroupStyle.values());
+		style.setSelectedItem(group.getStyle());
+		style.setFocusable(false);
+		style.addActionListener(e ->
+		{
+			groups.setStyle(group, (GroupStyle) style.getSelectedItem());
+			// Some options only apply to one style
+			rebuildList();
+		});
+		card.add(left(labelled("Style", style)));
+		if (group.getStyle() == GroupStyle.HIDDEN)
+		{
+			return;
+		}
+
 		card.add(Box.createVerticalStrut(4));
 		final JComboBox<GroupSort> sort = new JComboBox<>(GroupSort.values());
 		sort.setSelectedItem(group.getSort());
@@ -728,8 +842,7 @@ public class ConfigPanel extends PluginPanel
 				"Delete group", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION)
 			{
 				groups.deleteGroup(group);
-				expanded.remove(group.getId());
-				rebuildList();
+				go(Screen.LIST, null);
 			}
 		});
 		menu.add(delete);
@@ -1232,11 +1345,11 @@ public class ConfigPanel extends PluginPanel
 		{
 			right.add(new JLabel(new BellIcon()), BorderLayout.WEST);
 		}
-		final JButton more = iconButton(new DotsIcon());
+		final JButton more = flatButton(new DotsIcon());
 		more.setToolTipText(canAlert ? "Its groups, its colour, and alerts for when it is about to run out" : "Its groups and its colour");
 		more.addActionListener(e -> effectMenu(entry, current, canAlert).show(more, 0, more.getHeight()));
 		right.add(more, BorderLayout.CENTER);
-		final JButton remove = iconButton(new CrossIcon());
+		final JButton remove = flatButton(new CrossIcon());
 		remove.setToolTipText("Take it out of this group. Your other groups are not changed.");
 		remove.addActionListener(e ->
 		{
@@ -1267,8 +1380,7 @@ public class ConfigPanel extends PluginPanel
 		popOut.setToolTipText("Move it from this group into a new one, to place by itself");
 		popOut.addActionListener(a ->
 		{
-			expanded.add(groups.popOut(entry, current).getId());
-			rebuildList();
+			go(Screen.GROUP, groups.popOut(entry, current));
 		});
 		menu.add(popOut);
 		final JMenuItem off = new JMenuItem("Turn off everywhere");
@@ -1357,7 +1469,7 @@ public class ConfigPanel extends PluginPanel
 	// ---- where a group shows ----
 
 	/** Says why effects are missing from a group while a group showing at its place has taken them. */
-	private void addTakenNote(JPanel card, EffectGroup group)
+	private void addTakenNote(EffectGroup group)
 	{
 		final JLabel note = text("", ColorScheme.PROGRESS_INPROGRESS_COLOR);
 		note.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
@@ -1370,14 +1482,14 @@ public class ConfigPanel extends PluginPanel
 				effects.add(entry.getName());
 				by.add(taker.getName());
 			});
-			note.setText(effects.isEmpty() ? "" : wrap(escape(takenText(effects, by)), 150));
+			note.setText(effects.isEmpty() ? "" : wrap(escape(takenText(effects, by)), 165));
 			note.setVisible(!effects.isEmpty());
 			// Again each time, as it holds the note to the height of the text it has now
 			left(note);
 		};
 		update.run();
 		placeTexts.add(update);
-		card.add(note);
+		list.add(note);
 	}
 
 	static String takenText(List<String> effects, Set<String> by)
@@ -1396,23 +1508,16 @@ public class ConfigPanel extends PluginPanel
 		return places.size() + " places";
 	}
 
-	private void addPlaceRows(JPanel card, EffectGroup group)
+	private void addPlaceRows(EffectGroup group)
 	{
 		final GroupPlaces places = group.getPlaces();
-		final JButton button = small(places.isEmpty() ? "Everywhere" : "Only these places");
-		button.setToolTipText(places.isEmpty() ? "Make this group show only at places you choose, such as one boss" : "Add another place, or show it everywhere again");
-		button.addActionListener(e -> placeMenu(group).show(button, 0, button.getHeight()));
-		card.add(left(labelled("Shows", button)));
 		if (places.isEmpty())
 		{
-			return;
+			addPlace(text("Everywhere", Color.WHITE), null);
 		}
-
-		card.add(Box.createVerticalStrut(2));
 		for (BuiltInPlace place : places.getBuiltIns())
 		{
-			card.add(left(placeRow(text(place.toString(), ColorScheme.LIGHT_GRAY_COLOR),
-				() -> groups.setPlaces(group, group.getPlaces().withBuiltIn(place, false)))));
+			addPlace(text(place + " and its bank", Color.WHITE), () -> groups.setPlaces(group, group.getPlaces().withBuiltIn(place, false)));
 		}
 		int n = 0;
 		for (int square : places.getRegions())
@@ -1420,29 +1525,32 @@ public class ConfigPanel extends PluginPanel
 			n++;
 			// The number is only there to tell areas apart; it is the game's own number for that piece of the map
 			final String area = "Area " + n;
-			final JLabel name = text(area, ColorScheme.LIGHT_GRAY_COLOR);
+			final JLabel name = text(area, Color.WHITE);
+			name.setToolTipText("Map square " + square);
 			final Runnable update = () -> name.setText(area + (groups.currentRegion() == square ? " (you are here)" : ""));
 			update.run();
 			placeTexts.add(update);
-			final JPanel row = placeRow(name, () -> groups.setPlaces(group, group.getPlaces().withRegion(square, false)));
-			row.setToolTipText("Map square " + square);
-			card.add(left(row));
+			addPlace(name, () -> groups.setPlaces(group, group.getPlaces().withRegion(square, false)));
 		}
 
-		card.add(Box.createVerticalStrut(2));
-		final JCheckBox exclusive = new JCheckBox(wrap("Hide these from my other groups while I'm there", 140), places.isExclusive());
+		final JButton button = wide(places.isEmpty() ? "Only show at a place" : "Add another place", new PlusIcon());
+		button.setToolTipText(places.isEmpty() ? "Make this group show only at places you choose, such as one boss" : "Add another place, or show it everywhere again");
+		button.addActionListener(e -> placeMenu(group).show(button, 0, button.getHeight()));
+		list.add(left(button));
+		if (places.isEmpty())
+		{
+			return;
+		}
+
+		list.add(Box.createVerticalStrut(6));
+		final JCheckBox exclusive = new JCheckBox(wrap("Hide these from my other groups while I'm there", 145), places.isExclusive());
 		exclusive.setOpaque(false);
 		exclusive.setFocusPainted(false);
 		exclusive.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 		exclusive.setFont(FontManager.getRunescapeSmallFont());
 		exclusive.setToolTipText("Stops an effect showing twice. Groups that have places of their own are left alone.");
-		exclusive.addActionListener(e ->
-		{
-			groups.setPlaces(group, group.getPlaces().withExclusive(exclusive.isSelected()));
-			// The notes on the other groups' cards depend on this
-			locationChanged();
-		});
-		card.add(left(exclusive));
+		exclusive.addActionListener(e -> groups.setPlaces(group, group.getPlaces().withExclusive(exclusive.isSelected())));
+		list.add(left(exclusive));
 	}
 
 	private JPopupMenu placeMenu(EffectGroup group)
@@ -1502,20 +1610,26 @@ public class ConfigPanel extends PluginPanel
 		rebuildList();
 	}
 
-	private JPanel placeRow(JLabel name, Runnable remove)
+	/** @param remove takes the place off the group, or null when there is nothing to take off */
+	private void addPlace(JLabel name, @Nullable Runnable remove)
 	{
 		final JPanel row = new JPanel(new BorderLayout(4, 0));
-		row.setOpaque(false);
+		row.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		row.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 4));
 		row.add(name, BorderLayout.CENTER);
-		final JButton button = iconButton(new CrossIcon());
-		button.setToolTipText("Remove this place");
-		button.addActionListener(e ->
+		if (remove != null)
 		{
-			remove.run();
-			rebuildList();
-		});
-		row.add(button, BorderLayout.EAST);
-		return row;
+			final JButton button = flatButton(new CrossIcon());
+			button.setToolTipText("Remove this place");
+			button.addActionListener(e ->
+			{
+				remove.run();
+				rebuildList();
+			});
+			row.add(button, BorderLayout.EAST);
+		}
+		list.add(left(row));
+		list.add(Box.createVerticalStrut(2));
 	}
 
 	// ---- a group's own look ----
@@ -1745,6 +1859,25 @@ public class ConfigPanel extends PluginPanel
 		return button;
 	}
 
+	/** A button as wide as the panel. */
+	private static JButton wide(String text, @Nullable Icon icon)
+	{
+		final JButton button = small(text);
+		button.setIcon(icon);
+		button.setMargin(new Insets(5, 6, 5, 6));
+		return button;
+	}
+
+	/** An icon to click with no button drawn around it, for the ends of rows. */
+	private static JButton flatButton(Icon icon)
+	{
+		final JButton button = new JButton(icon);
+		button.setFocusPainted(false);
+		button.setContentAreaFilled(false);
+		button.setBorder(BorderFactory.createEmptyBorder(3, 4, 3, 4));
+		return button;
+	}
+
 	private static JButton iconButton(Icon icon)
 	{
 		final JButton button = new JButton(icon);
@@ -1774,7 +1907,63 @@ public class ConfigPanel extends PluginPanel
 		return c;
 	}
 
-	/** A small arrow: pointing right when the card is closed, down when it is open. */
+	/** The colour of a small icon: brighter while the mouse is over the button it is on. */
+	private static Color iconColor(Component c)
+	{
+		return c instanceof AbstractButton && ((AbstractButton) c).getModel().isRollover() ? Color.WHITE : ColorScheme.LIGHT_GRAY_COLOR;
+	}
+
+	/** An arrow pointing left, for going back. */
+	private static final class BackIcon implements Icon
+	{
+		@Override
+		public void paintIcon(Component c, Graphics graphics, int x, int y)
+		{
+			final Graphics2D g = (Graphics2D) graphics.create();
+			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g.setColor(iconColor(c));
+			g.fillPolygon(new int[]{x + 7, x + 2, x + 7}, new int[]{y + 1, y + 5, y + 9}, 3);
+			g.dispose();
+		}
+
+		@Override
+		public int getIconWidth()
+		{
+			return 10;
+		}
+
+		@Override
+		public int getIconHeight()
+		{
+			return 10;
+		}
+	}
+
+	/** A plus sign, for adding something. */
+	private static final class PlusIcon implements Icon
+	{
+		@Override
+		public void paintIcon(Component c, Graphics g, int x, int y)
+		{
+			g.setColor(iconColor(c));
+			g.fillRect(x + 4, y, 1, 9);
+			g.fillRect(x, y + 4, 9, 1);
+		}
+
+		@Override
+		public int getIconWidth()
+		{
+			return 9;
+		}
+
+		@Override
+		public int getIconHeight()
+		{
+			return 9;
+		}
+	}
+
+	/** A small arrow: pointing right when what it is for is closed, down when it is open. */
 	private static final class ChevronIcon implements Icon
 	{
 		private static final int SIZE = 10;
@@ -1825,7 +2014,7 @@ public class ConfigPanel extends PluginPanel
 		{
 			final Graphics2D g = (Graphics2D) graphics.create();
 			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-			g.setColor(ColorScheme.LIGHT_GRAY_COLOR);
+			g.setColor(iconColor(c));
 			g.drawLine(x + 1, y + 1, x + SIZE - 2, y + SIZE - 2);
 			g.drawLine(x + SIZE - 2, y + 1, x + 1, y + SIZE - 2);
 			g.dispose();
@@ -1852,7 +2041,7 @@ public class ConfigPanel extends PluginPanel
 		{
 			final Graphics2D g = (Graphics2D) graphics.create();
 			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-			g.setColor(ColorScheme.LIGHT_GRAY_COLOR);
+			g.setColor(iconColor(c));
 			for (int i = 0; i < 3; i++)
 			{
 				g.fillOval(x + i * 5, y + 3, 3, 3);

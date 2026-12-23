@@ -4,7 +4,8 @@ Each version of Improved Buffs & Timers and what changed in it. The version numb
 
 ## Next version (not released yet)
 
-- A simpler side panel. A group shows exactly what is listed on its card: add effects from a tick list, or take one out with the cross beside it, without changing your other groups.
+- A simpler side panel. Clicking a group opens it on a screen of its own: where it shows, what is in it, then its appearance.
+- A group shows exactly the effects listed in it. Add effects from a tick list, or take one out with the cross beside it, without changing your other groups.
 - New group asks for everything at once: its name, where it shows and what is in it.
 - An effect can be in any number of groups. "Move to" and "Also show in" are replaced by one "Show in" list.
 - Effects in none of your groups are listed under Turned off, where you can turn them back on.

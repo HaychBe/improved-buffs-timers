@@ -10,13 +10,13 @@ Click the three dots beside the effect and choose **Turn off everywhere**. It is
 
 ## Bring one back
 
-Effects that are off are listed under **Turned off** at the end of the panel. Click **Turn on** and the effect goes back to the groups it was in. If those groups have been deleted, you are asked which group to add it to.
+Effects that are off are kept under **Turned off**, below your groups in the side panel. Open it and click **Turn on**, and the effect goes back to the groups it was in. If those groups have been deleted, you are asked which group to add it to.
 
-You can also add it to any group with **Add effects** on that group's card. It then shows only there.
+You can also add it to any group with **Add effects** in that group. It then shows only there.
 
 ## Hide a whole group
 
-Set the group's **Style** to **Hidden**. Everything in it stops showing, and it keeps its effects, so switching the style back restores exactly what you had.
+Open the group, then **Appearance**, and set its **Style** to **Hidden**. Everything in it stops showing, and it keeps its effects, so switching the style back restores exactly what you had.
 
 ## Hide stat boosts only
 

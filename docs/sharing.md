@@ -23,7 +23,7 @@ The text starts with `IBT1:` and fits in a single chat message.
 
 ## Copy one group
 
-Click the three dots on the group's header and choose **Copy this group...**. This shares just that group: its settings, the effects in it, and optionally its position and its effects' alerts and colours.
+Open the group, click the three dots beside its name and choose **Copy this group...**. This shares just that group: its settings, the effects in it, and optionally its position and its effects' alerts and colours.
 
 ## Paste a setup
 

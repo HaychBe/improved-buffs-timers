@@ -14,7 +14,7 @@ Your other groups carry on as normal. A place group is added on top of them.
 
 Groups with places are listed under **Show at a place** in the side panel.
 
-To change where any group shows, open its card and click the button beside **Shows**. From there you can add where you are standing, tick a raid, or choose **Show everywhere**. The cross beside a place takes it off; with no places left the group shows everywhere.
+To change where any group shows, open it and use the button under **Shows at**: **Only show at a place**, or **Add another place** once it has one. From there you can add where you are standing, tick a raid, or choose **Show everywhere**. The cross beside a place takes it off; with no places left the group shows everywhere.
 
 ## What "where I'm standing" remembers
 
@@ -30,7 +30,7 @@ A raid is made of many rooms, so it is recognised as a whole. Pick it by name an
 
 ## Stop an effect showing twice
 
-If an effect is in a place group and in an everyday group, it shows in both while you are there. Tick **Hide these from my other groups while I'm there** on the place group and, for as long as it is showing, those effects are left out of the groups that show everywhere. Everything else in those groups stays, and their cards in the side panel say what has moved and where.
+If an effect is in a place group and in an everyday group, it shows in both while you are there. Tick **Hide these from my other groups while I'm there** on the place group and, for as long as it is showing, those effects are left out of the groups that show everywhere. Everything else in those groups stays, and opening one in the side panel says what has moved and where.
 
 ## Placing the group
 
