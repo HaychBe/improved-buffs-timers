@@ -1305,7 +1305,7 @@ public class ConfigPanel extends PluginPanel
 
 		card.add(Box.createVerticalStrut(4));
 		final JButton addRaid = small("Add a raid");
-		addRaid.setToolTipText("Raids are recognised as a whole, whichever room you are in");
+		addRaid.setToolTipText("Raids are recognised as a whole, whichever room you are in, along with the lobby and bank outside");
 		addRaid.addActionListener(e ->
 		{
 			final JPopupMenu menu = new JPopupMenu();

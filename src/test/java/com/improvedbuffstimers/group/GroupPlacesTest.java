@@ -62,8 +62,17 @@ public class GroupPlacesTest
 		{
 			assertTrue(places.matches(room, NO_SIGNALS));
 		}
-		// The lobby outside is not the raid
-		assertFalse(places.matches(13454, NO_SIGNALS));
+	}
+
+	@Test
+	public void aRaidTakesInItsLobbyAndBank()
+	{
+		// Mount Quidamortem, Ver Sinhaza and the Tombs' entrance hall
+		assertTrue(GroupPlaces.NONE.withBuiltIn(BuiltInPlace.CHAMBERS_OF_XERIC, true).matches(4919, NO_SIGNALS));
+		assertTrue(GroupPlaces.NONE.withBuiltIn(BuiltInPlace.THEATRE_OF_BLOOD, true).matches(14642, NO_SIGNALS));
+		assertTrue(GroupPlaces.NONE.withBuiltIn(BuiltInPlace.TOMBS_OF_AMASCUT, true).matches(13454, NO_SIGNALS));
+		// Only its own
+		assertFalse(GroupPlaces.NONE.withBuiltIn(BuiltInPlace.TOMBS_OF_AMASCUT, true).matches(14642, NO_SIGNALS));
 	}
 
 	@Test
@@ -73,7 +82,7 @@ public class GroupPlacesTest
 		assertEquals(EnumSet.of(BuiltInPlace.CHAMBERS_OF_XERIC), BuiltInPlace.signalled(1, 0, true));
 		// In a party that has not started
 		assertTrue(BuiltInPlace.signalled(0, 1, false).isEmpty());
-		// The party has started, but this player is still in the lobby
+		// The party has started, but this player is not in there with them
 		assertTrue(BuiltInPlace.signalled(0, 2, false).isEmpty());
 		assertEquals(EnumSet.of(BuiltInPlace.THEATRE_OF_BLOOD), BuiltInPlace.signalled(0, 2, true));
 		// Died and watching

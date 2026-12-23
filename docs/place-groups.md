@@ -24,7 +24,7 @@ It remembers that part of the map, a square about 64 tiles across, not the tile 
 
 ## Raids
 
-A raid is made of many rooms, so it is recognised as a whole. Pick it from **Add a raid** and the group shows from the moment you are inside until you leave, whichever room you are in.
+A raid is made of many rooms, so it is recognised as a whole. Pick it from **Add a raid** and the group shows whichever room you are in. It also shows in the lobby and at the bank outside, so your timers are there when you drink before going in.
 
 ## Stop an effect showing twice
 
