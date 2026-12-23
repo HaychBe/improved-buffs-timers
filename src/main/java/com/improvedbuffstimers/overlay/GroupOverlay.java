@@ -107,10 +107,12 @@ public class GroupOverlay extends Overlay
 			final Point corner = placedCorner;
 			anchorTracker.restore(group.getAnchor(), corner);
 			cornerSaved = corner != null;
-			// Saved from here so that it cannot be undone by a frame drawn while the move was under way
+			// Saved from here, like the held place below, so that it cannot be undone by a frame drawn while the move was under way
 			manager.saveCorner(group, corner);
 			pinAnchor = group.getAnchor();
-			pin.set(placedPin);
+			final SharedPosition hold = placedPin;
+			manager.savePin(group, hold);
+			pin.set(hold);
 		}
 		followWindow();
 
@@ -184,19 +186,20 @@ public class GroupOverlay extends Overlay
 	/** Moves a group the plugin placed when the window has a new size. The move shows from the next frame. */
 	private void followWindow()
 	{
-		final Point corner = pin.update(getPreferredLocation(), manager.windowSize());
+		final Point from = getPreferredLocation();
+		final Point corner = pin.update(from, manager.windowSize());
 		if (corner != null)
 		{
 			if (pinAnchor == GroupAnchor.TOP_LEFT)
 			{
 				setPreferredLocation(corner);
+				pin.moved(from, corner);
 			}
 			else
 			{
 				// The top left follows from the corner once the group is drawn and its size is known
 				anchorTracker.restore(pinAnchor, corner);
 			}
-			pin.moved(getPreferredLocation());
 		}
 		if (!placed)
 		{
@@ -216,17 +219,12 @@ public class GroupOverlay extends Overlay
 		{
 			return;
 		}
+		final SharedPosition next = pin.regrow(pinAnchor, anchor, width, height);
 		pinAnchor = anchor;
-		final Point at = getPreferredLocation();
-		if (pin.get() == null || at == null)
+		if (next != null)
 		{
-			return;
+			manager.savePin(group, next);
 		}
-		final SharedPosition next = SharedPosition.of(group.getName(),
-			new Point(at.x + (anchor.isRight() ? width : 0), at.y + (anchor.isBottom() ? height : 0)),
-			new Point(at.x + width / 2, at.y + height / 2), manager.windowSize());
-		pin.set(next);
-		manager.savePin(group, next);
 	}
 
 	/**
@@ -241,12 +239,13 @@ public class GroupOverlay extends Overlay
 		}
 
 		repin(drawn.width, drawn.height);
-		final Point target = anchorTracker.update(group.getAnchor(), getPreferredLocation(), drawn.width, drawn.height);
+		final Point from = getPreferredLocation();
+		final Point target = anchorTracker.update(group.getAnchor(), from, drawn.width, drawn.height);
 		if (target != null)
 		{
 			setPreferredLocation(target);
+			pin.moved(from, target);
 		}
-		pin.moved(getPreferredLocation());
 
 		if (anchorTracker.isUnanchored())
 		{

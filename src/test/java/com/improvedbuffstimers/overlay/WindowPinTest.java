@@ -1,5 +1,6 @@
 package com.improvedbuffstimers.overlay;
 
+import com.improvedbuffstimers.group.GroupAnchor;
 import com.improvedbuffstimers.share.SharedPosition;
 import java.awt.Dimension;
 import java.awt.Point;
@@ -23,7 +24,6 @@ public class WindowPinTest
 		final WindowPin pin = new WindowPin();
 		pin.set(SharedPosition.of("Buffs", CORNER, CORNER, LAPTOP));
 		assertEquals(CORNER, pin.update(CORNER, LAPTOP));
-		pin.moved(CORNER);
 		return pin;
 	}
 
@@ -35,7 +35,7 @@ public class WindowPinTest
 		assertNull(pin.update(CORNER, LAPTOP));
 		final Point moved = pin.update(CORNER, DESKTOP);
 		assertEquals(new Point(1800, 800), moved);
-		pin.moved(moved);
+		pin.moved(CORNER, moved);
 		assertNull(pin.update(moved, DESKTOP));
 	}
 
@@ -45,11 +45,11 @@ public class WindowPinTest
 		final WindowPin pin = new WindowPin();
 		final Point corner = new Point(400, 60);
 		pin.set(SharedPosition.of("Buffs", corner, corner, LAPTOP));
-		pin.moved(pin.update(corner, LAPTOP));
+		assertEquals(corner, pin.update(corner, LAPTOP));
 
 		final Point squeezed = pin.update(corner, TINY);
 		assertEquals(new Point(300, 60), squeezed);
-		pin.moved(squeezed);
+		pin.moved(corner, squeezed);
 		assertEquals(corner, pin.update(squeezed, LAPTOP));
 	}
 
@@ -93,10 +93,58 @@ public class WindowPinTest
 	{
 		final WindowPin pin = placed();
 		// A group growing to the left has its top left moved as effects come and go
-		pin.moved(new Point(840, 500));
+		pin.moved(CORNER, new Point(840, 500));
 
 		assertNull(pin.update(new Point(840, 500), LAPTOP));
 		assertNotNull(pin.get());
+	}
+
+	@Test
+	public void aDragDuringAFrameIsStillNoticed()
+	{
+		final WindowPin pin = placed();
+		// The user drags it while the group is being drawn, then the plugin adjusts it for a new size
+		final Point dragged = new Point(-300, 40);
+		final Point adjusted = new Point(-320, 40);
+		pin.moved(dragged, adjusted);
+
+		assertNull(pin.update(adjusted, LAPTOP));
+		assertNull(pin.get());
+	}
+
+	@Test
+	public void changingTheGrowthDirectionAfterAnUnseenResizeUsesTheHeldPlace()
+	{
+		// Its bottom right corner is held, and it draws nothing while the window grows, so the
+		// overlay itself is still where it was in the old window
+		final WindowPin pin = placed();
+		assertEquals(new Point(1800, 800), pin.update(CORNER, DESKTOP));
+
+		assertNotNull(pin.regrow(GroupAnchor.BOTTOM_RIGHT, GroupAnchor.TOP_LEFT, 80, 60));
+
+		assertEquals(new Point(1720, 740), pin.update(CORNER, DESKTOP));
+	}
+
+	@Test
+	public void changingTheGrowthDirectionInATinyWindowDoesNotLoseThePlace()
+	{
+		final WindowPin pin = new WindowPin();
+		final Point corner = new Point(400, 60);
+		pin.set(SharedPosition.of("Buffs", corner, corner, LAPTOP));
+		assertEquals(new Point(300, 60), pin.update(corner, TINY));
+
+		pin.regrow(GroupAnchor.TOP_LEFT, GroupAnchor.BOTTOM_RIGHT, 80, 60);
+
+		assertEquals(new Point(480, 120), pin.update(corner, LAPTOP));
+	}
+
+	@Test
+	public void changingTheGrowthDirectionOfAGroupTheUserMovedHoldsNothing()
+	{
+		final WindowPin pin = placed();
+		pin.update(new Point(20, 30), LAPTOP);
+
+		assertNull(pin.regrow(GroupAnchor.TOP_LEFT, GroupAnchor.BOTTOM_RIGHT, 80, 60));
 	}
 
 	@Test
