@@ -3,6 +3,7 @@ package com.improvedbuffstimers.overlay;
 import com.improvedbuffstimers.effect.ActiveEffect;
 import com.improvedbuffstimers.effect.EffectCategory;
 import com.improvedbuffstimers.effect.IconCache;
+import com.improvedbuffstimers.group.GroupAnchor;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
@@ -34,7 +35,7 @@ public class BarRenderer implements StyleRenderer
 	}
 
 	@Override
-	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, int columns, long now)
+	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, int columns, GroupAnchor anchor, long now)
 	{
 		final int barWidth = options.barWidth;
 		final int count = effects.size();
@@ -52,7 +53,7 @@ public class BarRenderer implements StyleRenderer
 		int y = 0;
 		for (int i = 0; i < count; i++)
 		{
-			final ActiveEffect e = effects.get(i);
+			final ActiveEffect e = effects.get(anchor.row(i, count));
 
 			if (showIcons)
 			{

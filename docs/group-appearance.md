@@ -19,18 +19,33 @@ Each group has its own look. Open the group in the side panel, then click **Appe
 ## Order
 
 - **Default order**: the order effects are listed in the group.
-- **Least time left first**: whatever runs out soonest is at the top.
+- **Least time left first**: whatever runs out soonest comes first.
 - **Name (A to Z)**
 
+The first effect is at the top, unless the group grows up. Then it is at the bottom.
 ## Grows
 
-Which way the group extends as effects are added. The opposite corner stays where you put it.
+Which way the group extends as effects are added.
 
-Use this to stop a group covering something. A group sitting just above your inventory should grow **up**; one against the right edge of the screen should grow **left**.
+- **Down**: the first effect is at the top and the rest go below it. The top stays where you put it.
+- **Up**: the first effect is at the bottom and the rest stack above it. The bottom stays where you put it.
+
+Use this to stop a group covering something. A group sitting just above your inventory should grow **up**.
+
+## Sideways
+
+Which way the group extends when it gets wider. The panel tells you which corner stays where you put it.
+
+- **To the right**: the left side stays still. In an icon grid, each row starts at the left.
+- **To the left**: the right side stays still. In an icon grid, each row starts at the right.
+
+A group against the right edge of the screen should grow **to the left**.
+
+You will not see this setting for bars, or for an icon grid with one icon per row, because their width never changes.
 
 ## Per row
 
-For the icon grid and compact styles: how many effects sit side by side before a new row starts.
+For the icon grid: how many effects sit side by side before a new row starts.
 
 ## Settings that apply to every group
 
