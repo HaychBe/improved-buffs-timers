@@ -13,7 +13,7 @@ Any timer can tell you when it is about to run out, in up to three ways. Alerts 
 
 A small bell appears beside any effect that has an alert.
 
-![An effect's three-dot menu with the alert options ticked](images/alert-menu.png)
+![An effect's three-dot menu, with the alert options at the bottom and the list of sounds open](images/alert-menu.png)
 
 ## When alerts go off
 

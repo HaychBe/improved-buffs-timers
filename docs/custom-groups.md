@@ -18,6 +18,8 @@ The effects you tick are added to the new group and stay in the groups they were
 
 Click the group in the side panel to open it.
 
+![A group open in the side panel, listing where it shows and its effects, with Add effects underneath](images/group-card.png)
+
 - **Add**: click **Add effects**, tick what you want, then click **Done**.
 - **Remove**: click the cross beside an effect. It leaves that group only; your other groups keep it.
 

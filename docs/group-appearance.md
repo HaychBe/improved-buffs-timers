@@ -2,7 +2,7 @@
 
 Each group has its own look. Open the group in the side panel, then click **Appearance** at the bottom. Turn on **Layout mode** first so you can see the changes as you make them.
 
-![A group card open in the side panel, showing Style, Order, Grows and Per row](images/group-card.png)
+![A group open in the side panel, with the Appearance button at the bottom](images/group-card.png)
 
 ## Style
 
