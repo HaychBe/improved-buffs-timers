@@ -1,11 +1,13 @@
 package com.improvedbuffstimers.group;
 
 import com.google.gson.Gson;
+import com.improvedbuffstimers.effect.CatalogEntry;
 import com.improvedbuffstimers.effect.EffectCategory;
 import com.improvedbuffstimers.effect.EffectFeed;
 import com.improvedbuffstimers.overlay.RenderOptions;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.Map;
 import java.util.Set;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -117,6 +119,35 @@ public class GroupPlacesTest
 		// Layout mode draws every group wherever the player is
 		manager.setLayoutMode(true);
 		assertTrue(manager.isShown("BOOST_RANGED", EffectCategory.BOOST));
+	}
+
+	@Test
+	public void aGroupCanSayWhichOfItsEffectsHaveBeenTaken()
+	{
+		final GroupModel model = GroupModel.defaults();
+		final EffectGroup boss = model.create("Boss", GroupStyle.BARS);
+		model.setAlso("STAMINA", EffectCategory.BUFF, boss.getId(), true);
+		boss.setPlaces(GroupPlaces.NONE.withRegion(VORKATH, true).withExclusive(true));
+		final GroupManager manager = manager();
+		manager.setModel(model);
+		final EffectGroup buffs = group(manager, "buffs");
+
+		manager.setLocation(12850, NO_SIGNALS);
+		assertTrue(manager.takenFrom(buffs).isEmpty());
+
+		manager.setLocation(VORKATH, NO_SIGNALS);
+		final Map<CatalogEntry, EffectGroup> taken = manager.takenFrom(buffs);
+		assertEquals(1, taken.size());
+		assertEquals("STAMINA", taken.keySet().iterator().next().getId());
+		assertSame(boss, taken.values().iterator().next());
+		// Nothing of theirs was taken
+		assertTrue(manager.takenFrom(group(manager, "cooldowns")).isEmpty());
+		assertTrue(manager.takenFrom(boss).isEmpty());
+
+		// Without the tick box both groups show it
+		boss.setPlaces(boss.getPlaces().withExclusive(false));
+		manager.setModel(model);
+		assertTrue(manager.takenFrom(buffs).isEmpty());
 	}
 
 	@Test

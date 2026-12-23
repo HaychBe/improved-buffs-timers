@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -79,8 +80,8 @@ public class GroupManager
 	private volatile Set<BuiltInPlace> signals = Collections.emptySet();
 	/** Groups with places whose place the player is in. Never changed in place. */
 	private volatile Set<String> atTheirPlace = Collections.emptySet();
-	/** Effects that a group showing at its place has taken out of the groups that show everywhere. */
-	private volatile Set<String> claimed = Collections.emptySet();
+	/** Effects taken out of the groups that show everywhere, by a group showing at its place: effect id to that group. */
+	private volatile Map<String, EffectGroup> claimed = Collections.emptyMap();
 	private static final int NO_REGION = -1;
 
 	public GroupManager(Plugin plugin, OverlayManager overlayManager, ConfigManager configManager, Gson gson,
@@ -111,6 +112,13 @@ public class GroupManager
 		{
 			addOverlay(group);
 		}
+		refreshPlaces();
+	}
+
+	/** Uses these groups, without saving them or giving them overlays. */
+	void setModel(GroupModel model)
+	{
+		this.model = model;
 		refreshPlaces();
 	}
 
@@ -200,12 +208,12 @@ public class GroupManager
 	 * @param region  the map square the player is in (the one an instance was copied from), or
 	 *                negative when not in the game
 	 * @param signals the built-in places the game itself says the player is in
-	 * @return true when the player has moved to another map square
+	 * @return true when the player has moved to another map square, or in or out of a raid
 	 */
 	public synchronized boolean setLocation(int region, Set<BuiltInPlace> signals)
 	{
-		final boolean moved = region != this.region;
-		if (moved || !signals.equals(this.signals))
+		final boolean moved = region != this.region || !signals.equals(this.signals);
+		if (moved)
 		{
 			this.region = region;
 			this.signals = signals;
@@ -241,7 +249,7 @@ public class GroupManager
 		final int here = region;
 		final Set<BuiltInPlace> now = signals;
 		final Set<String> active = new HashSet<>();
-		final Set<String> taken = new HashSet<>();
+		final Map<String, EffectGroup> taken = new HashMap<>();
 		for (EffectGroup group : model.getGroups())
 		{
 			final GroupPlaces places = group.getPlaces();
@@ -254,11 +262,11 @@ public class GroupManager
 			{
 				for (CatalogEntry entry : membersOf(group))
 				{
-					taken.add(entry.getId());
+					taken.putIfAbsent(entry.getId(), group);
 				}
 			}
 		}
-		claimed = taken.isEmpty() ? Collections.emptySet() : taken;
+		claimed = taken.isEmpty() ? Collections.emptyMap() : taken;
 		atTheirPlace = active.isEmpty() ? Collections.emptySet() : active;
 		// A potion is only shown on a stat's row while a group is drawing that row
 		feed.invalidate();
@@ -292,7 +300,27 @@ public class GroupManager
 			return false;
 		}
 		// A group showing at its place can take its effects out of the groups that show everywhere
-		return !group.getPlaces().isEmpty() || !claimed.contains(effect.getId());
+		return !group.getPlaces().isEmpty() || !claimed.containsKey(effect.getId());
+	}
+
+	/** The group's effects that are left out of it just now, each with the group at its place that has taken it. */
+	public Map<CatalogEntry, EffectGroup> takenFrom(EffectGroup group)
+	{
+		final Map<String, EffectGroup> now = claimed;
+		if (now.isEmpty() || !group.getPlaces().isEmpty())
+		{
+			return Collections.emptyMap();
+		}
+		final Map<CatalogEntry, EffectGroup> taken = new LinkedHashMap<>();
+		for (CatalogEntry entry : membersOf(group))
+		{
+			final EffectGroup by = now.get(entry.getId());
+			if (by != null && isEnabled(entry))
+			{
+				taken.put(entry, by);
+			}
+		}
+		return taken;
 	}
 
 	/** The catalog entries that belong to a group, in catalog order. */

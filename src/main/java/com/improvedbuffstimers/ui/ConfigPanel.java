@@ -47,6 +47,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -122,8 +123,8 @@ public class ConfigPanel extends PluginPanel
 	private final Set<String> lookOpen = new HashSet<>();
 	/** Groups whose places are showing. */
 	private final Set<String> placesOpen = new HashSet<>();
-	/** Updates the name of each area on show, to mark the one the player is in. */
-	private final List<Runnable> areaNames = new ArrayList<>();
+	/** Updates each piece of text on show that depends on where the player is. */
+	private final List<Runnable> placeTexts = new ArrayList<>();
 	/** Stands for following the plugin's settings, in a list of choices. */
 	private static final String USUAL = "Same as the others";
 	private final JPanel noteRow;
@@ -331,16 +332,16 @@ public class ConfigPanel extends PluginPanel
 		revalidate();
 	}
 
-	/** Call when the player has moved to another part of the map. Must run on the Swing thread. */
+	/** Call when the player has moved to another part of the map, or in or out of a raid. Must run on the Swing thread. */
 	public void locationChanged()
 	{
-		areaNames.forEach(Runnable::run);
+		placeTexts.forEach(Runnable::run);
 	}
 
 	private void rebuildList()
 	{
 		list.removeAll();
-		areaNames.clear();
+		placeTexts.clear();
 
 		final String query = search.getText().trim().toLowerCase(Locale.ROOT);
 		final boolean searching = !query.isEmpty();
@@ -459,6 +460,7 @@ public class ConfigPanel extends PluginPanel
 
 			if (!hidden)
 			{
+				addTakenNote(card, group);
 				card.add(Box.createVerticalStrut(4));
 				final JComboBox<GroupSort> sort = new JComboBox<>(GroupSort.values());
 				sort.setSelectedItem(group.getSort());
@@ -1215,6 +1217,37 @@ public class ConfigPanel extends PluginPanel
 
 	// ---- where a group shows ----
 
+	/** Says why effects are missing from a group while a group showing at its place has taken them. */
+	private void addTakenNote(JPanel card, EffectGroup group)
+	{
+		final JLabel note = text("", ColorScheme.PROGRESS_INPROGRESS_COLOR);
+		note.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+		final Runnable update = () ->
+		{
+			final List<String> effects = new ArrayList<>();
+			final Set<String> by = new LinkedHashSet<>();
+			groups.takenFrom(group).forEach((entry, taker) ->
+			{
+				effects.add(entry.getName());
+				by.add(taker.getName());
+			});
+			note.setText(effects.isEmpty() ? "" : wrap(escape(takenText(effects, by)), 150));
+			note.setVisible(!effects.isEmpty());
+			// Again each time, as it holds the note to the height of the text it has now
+			left(note);
+		};
+		update.run();
+		placeTexts.add(update);
+		card.add(note);
+	}
+
+	static String takenText(List<String> effects, Set<String> by)
+	{
+		final int n = effects.size();
+		final String what = n == 1 ? effects.get(0) + " shows" : n == 2 ? effects.get(0) + " and " + effects.get(1) + " show" : n + " effects show";
+		return "While you're here, " + what + " in " + (by.size() == 1 ? by.iterator().next() : "other groups") + " instead.";
+	}
+
 	private void addPlaceRows(JPanel card, EffectGroup group)
 	{
 		final GroupPlaces places = group.getPlaces();
@@ -1237,7 +1270,7 @@ public class ConfigPanel extends PluginPanel
 			final JLabel name = text(area, ColorScheme.LIGHT_GRAY_COLOR);
 			final Runnable update = () -> name.setText(area + (groups.currentRegion() == square ? " (you are here)" : ""));
 			update.run();
-			areaNames.add(update);
+			placeTexts.add(update);
 			final JPanel row = placeRow(name, () -> groups.setPlaces(group, group.getPlaces().withRegion(square, false)));
 			row.setToolTipText("Map square " + square);
 			card.add(left(row));
@@ -1299,7 +1332,12 @@ public class ConfigPanel extends PluginPanel
 			exclusive.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 			exclusive.setFont(FontManager.getRunescapeSmallFont());
 			exclusive.setToolTipText("Stops an effect showing twice. Groups that have places of their own are left alone.");
-			exclusive.addActionListener(e -> groups.setPlaces(group, group.getPlaces().withExclusive(exclusive.isSelected())));
+			exclusive.addActionListener(e ->
+			{
+				groups.setPlaces(group, group.getPlaces().withExclusive(exclusive.isSelected()));
+				// The notes on the other groups' cards depend on this
+				locationChanged();
+			});
 			card.add(left(exclusive));
 		}
 	}

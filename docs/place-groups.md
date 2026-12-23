@@ -28,7 +28,7 @@ A raid is made of many rooms, so it is recognised as a whole. Pick it from **Add
 
 ## Stop an effect showing twice
 
-If an effect is in a place group and in an everyday group, it shows in both while you are there. Tick **While it shows, take its effects out of my other groups** on the place group and, for as long as it is showing, those effects are left out of the groups that show everywhere. Everything else in those groups stays.
+If an effect is in a place group and in an everyday group, it shows in both while you are there. Tick **While it shows, take its effects out of my other groups** on the place group and, for as long as it is showing, those effects are left out of the groups that show everywhere. Everything else in those groups stays, and their cards in the side panel say what has moved and where.
 
 ## Placing the group
 
