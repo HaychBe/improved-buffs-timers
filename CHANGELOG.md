@@ -2,8 +2,10 @@
 
 Each version of Improved Buffs & Timers and what changed in it. The version number is also on the plugin's entry in the Plugin Hub.
 
-## Next version (not released yet)
+## 1.1.0 (pre-release)
 
+- Groups can be set to show only at chosen places: anywhere you stand and click a button, or a raid.
+- Groups placed by a saved or pasted setup keep their distance from the window's edges or centre when the window changes size. Before, they stayed measured from the top left until you dragged them.
 - A simpler side panel. Clicking a group opens it on a screen of its own: where it shows, what is in it, then its appearance.
 - A group shows exactly the effects listed in it. Add effects from a tick list, or take one out with the cross beside it, without changing your other groups.
 - New group asks for everything at once: its name, where it shows and what is in it.
@@ -13,11 +15,6 @@ Each version of Improved Buffs & Timers and what changed in it. The version numb
 - Pasting a single group no longer takes its effects out of your other groups.
 - Deleting a group forgets where it was on screen, so a new group no longer turns up in its place.
 - Groups you already have carry over as they are. Effects you had unticked start under Turned off.
-
-## 1.1.0 (not released yet)
-
-- Groups can be set to show only at chosen places: anywhere you stand and click a button, or a raid.
-- Groups placed by a saved or pasted setup keep their distance from the window's edges or centre when the window changes size. Before, they stayed measured from the top left until you dragged them.
 
 ## 1.0.0
 

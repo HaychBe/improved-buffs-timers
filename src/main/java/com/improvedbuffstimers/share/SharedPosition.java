@@ -72,6 +72,17 @@ public class SharedPosition
 		return p;
 	}
 
+	/** The place this far right of and below this one, measured from the same edges or centre. */
+	public SharedPosition shifted(int dx, int dy)
+	{
+		final SharedPosition p = named(name);
+		p.x = Math.max(0, right ? x - dx : x + dx);
+		p.y = Math.max(0, bottom ? y - dy : y + dy);
+		p.centreX = centreX == null ? null : Integer.valueOf(centreX + dx);
+		p.centreY = centreY == null ? null : Integer.valueOf(centreY + dy);
+		return p;
+	}
+
 	public static SharedPosition snapped(String name, String snap)
 	{
 		final SharedPosition p = new SharedPosition();
