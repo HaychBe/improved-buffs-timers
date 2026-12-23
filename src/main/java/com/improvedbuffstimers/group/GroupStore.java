@@ -35,6 +35,11 @@ public final class GroupStore
 		List<String> effects;
 		/** Effects shown here on top of the group they belong to. Left out when there are none. */
 		List<String> also;
+		/**
+		 * True for a starting group the user has deleted, saved so that it is not put back. Versions
+		 * before this was added see a group that is hidden.
+		 */
+		Boolean deleted;
 	}
 
 	private GroupStore()
@@ -82,6 +87,16 @@ public final class GroupStore
 			}
 			out.add(saved);
 		}
+		for (EffectGroup group : model.getDeleted())
+		{
+			final SavedGroup saved = new SavedGroup();
+			saved.id = group.getId();
+			saved.name = group.getName();
+			saved.style = GroupStyle.HIDDEN;
+			saved.categories = new ArrayList<>(group.getCategories());
+			saved.deleted = true;
+			out.add(saved);
+		}
 		return gson.toJson(out);
 	}
 
@@ -96,6 +111,7 @@ public final class GroupStore
 		final Map<String, Set<String>> also = new HashMap<>();
 		final Set<String> ids = new HashSet<>();
 		final Set<EffectCategory> owned = EnumSet.noneOf(EffectCategory.class);
+		final List<EffectGroup> deleted = new ArrayList<>();
 
 		SavedGroup[] saved = null;
 		if (json != null && !json.isEmpty())
@@ -136,6 +152,14 @@ public final class GroupStore
 					s.name == null || s.name.trim().isEmpty() ? "Group" : s.name,
 					s.style != null ? s.style : GroupStyle.TEXT_LIST,
 					categories);
+				if (s.deleted != null && s.deleted)
+				{
+					if (group.isBuiltIn())
+					{
+						deleted.add(group);
+					}
+					continue;
+				}
 				if (s.sort != null)
 				{
 					group.setSort(s.sort);
@@ -175,7 +199,18 @@ public final class GroupStore
 			}
 		}
 
-		// Every category needs a built-in group to catch its effects
+		if (groups.isEmpty())
+		{
+			// There has to be something to show effects in
+			for (EffectGroup group : deleted)
+			{
+				owned.removeAll(group.getCategories());
+				ids.remove(group.getId());
+			}
+			deleted.clear();
+		}
+
+		// Every category starts with a group of its own, unless the user has deleted it
 		for (EffectCategory category : EffectCategory.values())
 		{
 			if (!owned.contains(category))
@@ -191,6 +226,6 @@ public final class GroupStore
 			}
 		}
 
-		return new GroupModel(groups, moved, also);
+		return new GroupModel(groups, moved, also, deleted);
 	}
 }

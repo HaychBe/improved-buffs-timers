@@ -424,7 +424,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		{
 			final ActiveEffect effect = due.get(i);
 			final AlertSettings settings = alerts.get(effect.getId());
-			if (!settings.isAny() || !groups.isEnabled(effect.getId()))
+			if (!settings.isAny() || groups.isTurnedOff(effect.getId(), effect.getCategory()))
 			{
 				continue;
 			}

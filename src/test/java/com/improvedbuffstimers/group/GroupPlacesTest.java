@@ -5,6 +5,7 @@ import com.improvedbuffstimers.effect.CatalogEntry;
 import com.improvedbuffstimers.effect.EffectCategory;
 import com.improvedbuffstimers.effect.EffectFeed;
 import com.improvedbuffstimers.overlay.RenderOptions;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Map;
@@ -135,7 +136,7 @@ public class GroupPlacesTest
 	{
 		final GroupModel model = GroupModel.defaults();
 		final EffectGroup boss = model.create("Boss", GroupStyle.BARS);
-		model.setAlso("STAMINA", EffectCategory.BUFF, boss.getId(), true);
+		model.put("STAMINA", EffectCategory.BUFF, Arrays.asList("buffs", boss.getId()));
 		boss.setPlaces(GroupPlaces.NONE.withRegion(VORKATH, true).withExclusive(true));
 		final GroupManager manager = manager();
 		manager.setModel(model);

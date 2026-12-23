@@ -24,6 +24,8 @@ public class SharedGroup
 	public GroupLook look;
 	/** Where the group shows; null for everywhere. */
 	public GroupPlaces places;
+	/** True for a starting group the sharer has deleted; null otherwise. */
+	public Boolean deleted;
 	/** Categories whose effects land in this group; empty for a group the user made. */
 	public List<EffectCategory> categories;
 	/** Effects moved into this group from elsewhere. */

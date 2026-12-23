@@ -13,6 +13,7 @@ import com.improvedbuffstimers.overlay.BarColorStore;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -102,11 +103,35 @@ public class ShareManager
 	{
 		final SharePayload payload = ShareCodec.decode(gson, text);
 		ShareCodec.clean(payload, knownEffects::contains, APPEARANCE_KEYS::contains);
+		leaveOutTurnedOff(payload);
 		if (partsIn(payload).isEmpty())
 		{
 			throw new ShareException("That setup has nothing in it.");
 		}
 		return payload;
+	}
+
+	/**
+	 * A single group shared by an older version can list effects that were turned off. Those are left
+	 * out of it, rather than turned off in every group of whoever is using it.
+	 */
+	static void leaveOutTurnedOff(SharePayload p)
+	{
+		if (!p.one || p.groups == null || p.disabled == null)
+		{
+			return;
+		}
+		for (SharedGroup group : p.groups)
+		{
+			for (List<String> ids : Arrays.asList(group.members, group.effects, group.also))
+			{
+				if (ids != null)
+				{
+					ids.removeAll(p.disabled);
+				}
+			}
+		}
+		p.disabled = null;
 	}
 
 	public static Set<SharePart> partsIn(SharePayload p)
@@ -293,7 +318,7 @@ public class ShareManager
 		if (only != null)
 		{
 			scope = new HashSet<>();
-			for (CatalogEntry entry : groups.membersOf(only))
+			for (CatalogEntry entry : groups.effectsIn(only))
 			{
 				scope.add(entry.getId());
 			}
@@ -314,15 +339,12 @@ public class ShareManager
 				p.scope = new ArrayList<>(scope);
 				Collections.sort(p.scope);
 			}
-			p.disabled = new ArrayList<>();
-			for (String id : groups.getDisabled())
+			if (only == null)
 			{
-				if (scope == null || scope.contains(id))
-				{
-					p.disabled.add(id);
-				}
+				// One group on its own carries only what it shows, so it has nothing to say about what is off
+				p.disabled = new ArrayList<>(groups.getDisabled());
+				Collections.sort(p.disabled);
 			}
-			Collections.sort(p.disabled);
 			p.alerts = new TreeMap<>();
 			for (Map.Entry<String, AlertSettings> e : alerts.all().entrySet())
 			{
