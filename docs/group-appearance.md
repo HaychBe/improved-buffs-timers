@@ -1,8 +1,8 @@
 # Change how a group looks
 
-Each group has its own look, set on its card in the side panel. Turn on **Layout mode** first so you can see the changes as you make them.
+Each group has its own look. Open the group in the side panel, then click **Appearance** at the bottom. Turn on **Layout mode** first so you can see the changes as you make them.
 
-![A group card open in the side panel, showing Style, Order, Grows and Per row](images/group-card.png)
+![A group open in the side panel, with the Appearance button at the bottom](images/group-card.png)
 
 ## Style
 
@@ -19,18 +19,33 @@ Each group has its own look, set on its card in the side panel. Turn on **Layout
 ## Order
 
 - **Default order**: the order effects are listed in the group.
-- **Least time left first**: whatever runs out soonest is at the top.
+- **Least time left first**: whatever runs out soonest comes first.
 - **Name (A to Z)**
 
+The first effect is at the top, unless the group grows up. Then it is at the bottom.
 ## Grows
 
-Which way the group extends as effects are added. The opposite corner stays where you put it.
+Which way the group extends as effects are added.
 
-Use this to stop a group covering something. A group sitting just above your inventory should grow **up**; one against the right edge of the screen should grow **left**.
+- **Down**: the first effect is at the top and the rest go below it. The top stays where you put it.
+- **Up**: the first effect is at the bottom and the rest stack above it. The bottom stays where you put it.
+
+Use this to stop a group covering something. A group sitting just above your inventory should grow **up**.
+
+## Sideways
+
+Which way the group extends when it gets wider. The panel tells you which corner stays where you put it.
+
+- **To the right**: the left side stays still. In an icon grid, each row starts at the left.
+- **To the left**: the right side stays still. In an icon grid, each row starts at the right.
+
+A group against the right edge of the screen should grow **to the left**.
+
+You will not see this setting for bars, or for an icon grid with one icon per row, because their width never changes.
 
 ## Per row
 
-For the icon grid and compact styles: how many effects sit side by side before a new row starts.
+For the icon grid: how many effects sit side by side before a new row starts.
 
 ## Settings that apply to every group
 
@@ -41,7 +56,7 @@ Click **Settings** at the top of the panel for colours, font, text size, icon an
 
 ## Give one group its own look
 
-Every group normally follows the settings above. To make one group different, open its card and click the button beside **Look**. More options appear:
+Every group normally follows the settings above. To make one group different, open it, then **Appearance**. Under the order and growth direction you will find:
 
 | Option | What it changes |
 |---|---|
@@ -50,7 +65,7 @@ Every group normally follows the settings above. To make one group different, op
 | Names, Times | The colour of effect names and of the time left. Click to choose a colour or go back to the usual one |
 | Icon size, Bar width, Bar height | Shown for the styles that use them. 0 follows the plugin's settings |
 
-Anything you leave alone keeps following the plugin's settings, so changing the font there still changes it for groups that have not picked their own. The button reads **Its own** once a group sets anything, and **Use the usual look** drops all of it.
+Anything you leave alone keeps following the plugin's settings, so changing the font there still changes it for groups that have not picked their own. Once a group sets anything, **Use the usual look** appears below and drops all of it.
 
 A group's look travels with it when you share the group or save a setup.
 

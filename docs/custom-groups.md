@@ -2,40 +2,54 @@
 
 Use a group of your own when you want some effects somewhere else on screen, or drawn in a different style from the rest.
 
-## Create a group and fill it
+A group shows exactly the effects listed in it, and an effect can be in as many groups as you like.
 
-1. In the side panel, click **New group** and give it a name.
-2. Open the group that currently holds an effect you want to move.
-3. Click the three dots beside the effect and choose **Move to** followed by your new group's name.
-4. Turn on **Layout mode** and drag the new group into place.
+## Create a group
 
-![The three-dot menu beside an effect, with the Move to options at the top](images/alert-menu.png)
+1. In the side panel, click **New group**.
+2. Give it a name and choose where it should show: everywhere, only where you are standing, or only at a raid.
+3. Tick the effects it should show. Type in the search box to find one quickly.
+4. Click **Create**.
+5. Turn on **Layout mode** and drag the new group into place.
 
-To find an effect quickly, type part of its name in the search box at the top of the panel.
+The effects you tick are added to the new group and stay in the groups they were already in.
+
+## Change what is in a group
+
+Click the group in the side panel to open it.
+
+![A group open in the side panel, listing where it shows and its effects, with Add effects underneath](images/group-card.png)
+
+- **Add**: click **Add effects**, tick what you want, then click **Done**.
+- **Remove**: click the cross beside an effect. It leaves that group only; your other groups keep it.
+
+To see or change every group an effect is in at once, click the three dots beside it and open **Show in**.
+
+An effect you take out of its last group is listed under **Turned off**, below your groups. See [Hide what you don't want](hiding-effects.md).
+
+Alerts and bar colours belong to the effect, so they are the same in every group it shows in.
 
 ## Put one effect on its own
 
-Click the three dots beside the effect and choose **Pop out on its own**. It gets a group to itself, which you can place and style like any other. This is handy for the one timer you always want in the middle of the screen.
-
-## Show one effect in more than one group
-
-Moving an effect takes it out of the group it was in. To have it in both, click the three dots beside it, open **Also show in** and tick the other groups. It stays where it is and appears in those as well, marked **(also here)** in their lists.
-
-To take it out of one of those groups again, click its three dots there and choose **Stop showing it here**, or untick the group under **Also show in**.
-
-Its alerts, bar colour and the tick box that switches it off belong to the effect, so they are the same in every group it shows in.
+Click the three dots beside the effect and choose **Pop out on its own**. It moves from that group into a new one, which you can place and style like any other. This is handy for the one timer you always want in the middle of the screen.
 
 ## Rename or delete a group
 
-Click the three dots on the group's own header.
+Open the group and click the three dots beside its name.
 
-Deleting a group does not lose anything: its effects go back to the groups they started in. The four starting groups can be renamed but not deleted.
+Any group can be deleted, including the four you start with, as long as one is left. What happens to its effects:
+
+- Effects that are in another group stay there.
+- Effects that were only in a group you made go back to the group they started in.
+- Effects that started in the group you are deleting, and are in no other, are turned off. The same goes if you had already deleted the group they started in.
+
+To get the starting groups back, use **Reset to defaults** in the **Share** menu. It also removes the groups you made.
 
 ## Example: a bossing group
 
-1. Create a group called "Bossing".
-2. Move overload, divine potions and Vengeance into it.
-3. Set its style to **Icon grid** and its order to **Least time left first**.
-4. Drag it next to your prayer orb.
+1. Click **New group**, call it "Bossing" and tick overload, your divine potions and Vengeance.
+2. In the group, open **Appearance**. Set **Style** to **Icon grid** and **Order** to **Least time left first**.
+3. If you don't want those effects in your everyday groups as well, click the cross beside them there.
+4. Drag the group next to your prayer orb.
 
 Next: [Set an alert](alerts.md)

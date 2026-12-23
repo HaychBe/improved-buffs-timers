@@ -46,7 +46,7 @@ public class ShareCodecTest
 		final SharePayload p = new SharePayload();
 		p.groups = new ArrayList<>(Arrays.asList(group("custom5", "Bossing")));
 		p.positions = new HashMap<>();
-		p.positions.put("custom5", SharedPosition.of("Bossing", new Point(700, 500), new Dimension(800, 600)));
+		p.positions.put("custom5", SharedPosition.of("Bossing", new Point(700, 500), new Point(700, 500), new Dimension(800, 600)));
 		p.disabled = new ArrayList<>(Arrays.asList("OK_C"));
 		p.alerts = new HashMap<>();
 		p.alerts.put("OK_A", AlertSettings.NONE.withSound(true).withSoundChoice(AlertSound.COINS).withFlashRgb(0x00FF80));

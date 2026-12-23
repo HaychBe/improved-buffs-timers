@@ -23,15 +23,19 @@ import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import javax.annotation.Nullable;
 import java.util.concurrent.ConcurrentHashMap;
 import net.runelite.client.config.ConfigManager;
@@ -49,6 +53,8 @@ public class GroupManager
 	private static final String DISABLED_KEY = "disabledEffects";
 	/** Prefix of the keys holding each group's fixed corner; see {@link #saveCorner}. */
 	public static final String CORNER_KEY_PREFIX = "anchorCorner_";
+	/** Prefix of the keys holding where the plugin placed a group; see {@link #savePin}. */
+	public static final String PIN_KEY_PREFIX = "placedAt_";
 	/** A test countdown runs through at least this much warning, even with the colour warning off. */
 	private static final long MIN_TEST_WARNING_MILLIS = 1000;
 
@@ -59,6 +65,7 @@ public class GroupManager
 	private final EffectFeed feed;
 	private final RenderOptions options;
 	private final Runnable openPanel;
+	private final Supplier<Dimension> window;
 	private final Map<GroupStyle, StyleRenderer> renderers = new EnumMap<>(GroupStyle.class);
 	private final Map<String, GroupOverlay> overlays = new HashMap<>();
 	private final Map<String, List<ActiveEffect>> samples = new ConcurrentHashMap<>();
@@ -70,10 +77,19 @@ public class GroupManager
 	private volatile int sampleCount = Samples.DEFAULT_COUNT;
 	private volatile long testStart;
 	private volatile Predicate<String> sampleFirst = id -> false;
+	/** The map square the player is in, or negative when not in the game or not yet known. */
+	private volatile int region = NO_REGION;
+	private volatile Set<BuiltInPlace> signals = Collections.emptySet();
+	/** Groups with places whose place the player is in. Never changed in place. */
+	private volatile Set<String> atTheirPlace = Collections.emptySet();
+	/** Effects taken out of the groups that show everywhere, by a group showing at its place: effect id to that group. */
+	private volatile Map<String, EffectGroup> claimed = Collections.emptyMap();
+	private static final int NO_REGION = -1;
 
 	public GroupManager(Plugin plugin, OverlayManager overlayManager, ConfigManager configManager, Gson gson,
-		EffectFeed feed, IconCache icons, RenderOptions options, Runnable openPanel)
+		EffectFeed feed, IconCache icons, RenderOptions options, Runnable openPanel, Supplier<Dimension> window)
 	{
+		this.window = window;
 		this.openPanel = openPanel;
 		this.plugin = plugin;
 		this.overlayManager = overlayManager;
@@ -89,20 +105,28 @@ public class GroupManager
 
 	public void start()
 	{
-		final String json = configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, GROUPS_KEY);
+		final String json = read(GROUPS_KEY);
 		model = GroupStore.fromJson(gson, json, this::legacyStyle);
-		feed.setShown((id, category) -> model.isShown(id, category));
+		feed.setShown(this::isShown);
 		disabled = loadDisabled();
 		feed.setDisabled(disabled);
 		for (EffectGroup group : model.getGroups())
 		{
 			addOverlay(group);
 		}
+		refreshPlaces();
+	}
+
+	/** Uses these groups, without saving them or giving them overlays. */
+	void setModel(GroupModel model)
+	{
+		this.model = model;
+		refreshPlaces();
 	}
 
 	private Set<String> loadDisabled()
 	{
-		final String json = configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, DISABLED_KEY);
+		final String json = read(DISABLED_KEY);
 		if (json != null && !json.isEmpty())
 		{
 			try
@@ -162,7 +186,8 @@ public class GroupManager
 		return configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, key, GroupStyle.class);
 	}
 
-	private void addOverlay(EffectGroup group)
+	/** Not private, so that tests can do without RuneLite's overlays. */
+	void addOverlay(EffectGroup group)
 	{
 		final GroupOverlay overlay = new GroupOverlay(plugin, group, this, feed, renderers, options, openPanel);
 		overlays.put(group.getId(), overlay);
@@ -173,7 +198,100 @@ public class GroupManager
 	{
 		samples.clear();
 		feed.invalidate();
-		configManager.setConfiguration(ImprovedBuffsTimersConfig.GROUP, GROUPS_KEY, GroupStore.toJson(gson, model));
+		save(GROUPS_KEY, GroupStore.toJson(gson, model));
+		refreshPlaces();
+	}
+
+	/** Not private, so that tests can do without RuneLite's settings. */
+	@Nullable
+	String read(String key)
+	{
+		return configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, key);
+	}
+
+	/** Not private, so that tests can do without RuneLite's settings. */
+	void save(String key, String json)
+	{
+		configManager.setConfiguration(ImprovedBuffsTimersConfig.GROUP, key, json);
+	}
+
+	// ---- places ----
+
+	/**
+	 * Tells the groups where the player is. Call every game tick; it only does work when the
+	 * player has moved to another map square or in or out of a raid.
+	 *
+	 * @param region  the map square the player is in (the one an instance was copied from), or
+	 *                negative when not in the game
+	 * @param signals the built-in places the game itself says the player is in
+	 * @return true when the player has moved to another map square, or in or out of a raid
+	 */
+	public synchronized boolean setLocation(int region, Set<BuiltInPlace> signals)
+	{
+		final boolean moved = region != this.region || !signals.equals(this.signals);
+		if (moved)
+		{
+			this.region = region;
+			this.signals = signals;
+			refreshPlaces();
+		}
+		return moved;
+	}
+
+	/** The map square the player is in, or negative when not in the game. */
+	public int currentRegion()
+	{
+		return region;
+	}
+
+	/** True when the group shows where the player is now: it shows everywhere, or this is one of its places. */
+	public boolean isAtPlace(EffectGroup group)
+	{
+		return group.getPlaces().isEmpty() || atTheirPlace.contains(group.getId());
+	}
+
+	/** True when some group is drawing the effect just now, or would if the effect were active. */
+	boolean isShown(String effectId, EffectCategory category)
+	{
+		return model.isShown(effectId, category, group -> layoutMode || isAtPlace(group));
+	}
+
+	/**
+	 * Works out again which groups are at their place. The panel and the game each call this from
+	 * their own thread; one at a time, so that neither can leave behind an answer for the place before.
+	 */
+	private synchronized void refreshPlaces()
+	{
+		final int here = region;
+		final Set<BuiltInPlace> now = signals;
+		final Set<String> active = new HashSet<>();
+		final Map<String, EffectGroup> taken = new HashMap<>();
+		for (EffectGroup group : model.getGroups())
+		{
+			final GroupPlaces places = group.getPlaces();
+			if (places.isEmpty() || group.getStyle() == GroupStyle.HIDDEN || !places.matches(here, now))
+			{
+				continue;
+			}
+			active.add(group.getId());
+			if (places.isExclusive())
+			{
+				for (CatalogEntry entry : membersOf(group))
+				{
+					taken.putIfAbsent(entry.getId(), group);
+				}
+			}
+		}
+		claimed = taken.isEmpty() ? Collections.emptyMap() : taken;
+		atTheirPlace = active.isEmpty() ? Collections.emptySet() : active;
+		// A potion is only shown on a stat's row while a group is drawing that row
+		feed.invalidate();
+	}
+
+	public void setPlaces(EffectGroup group, GroupPlaces places)
+	{
+		group.setPlaces(places);
+		changed();
 	}
 
 	// ---- read side (overlays, panel) ----
@@ -193,10 +311,35 @@ public class GroupManager
 
 	public boolean owns(EffectGroup group, ActiveEffect effect)
 	{
-		return model.owns(group, effect.getId(), effect.getCategory());
+		if (!model.owns(group, effect.getId(), effect.getCategory()))
+		{
+			return false;
+		}
+		// A group showing at its place can take its effects out of the groups that show everywhere
+		return !group.getPlaces().isEmpty() || !claimed.containsKey(effect.getId());
 	}
 
-	/** The catalog entries that belong to a group, in catalog order. */
+	/** The group's effects that are left out of it just now, each with the group at its place that has taken it. */
+	public Map<CatalogEntry, EffectGroup> takenFrom(EffectGroup group)
+	{
+		final Map<String, EffectGroup> now = claimed;
+		if (now.isEmpty() || !group.getPlaces().isEmpty())
+		{
+			return Collections.emptyMap();
+		}
+		final Map<CatalogEntry, EffectGroup> taken = new LinkedHashMap<>();
+		for (CatalogEntry entry : membersOf(group))
+		{
+			final EffectGroup by = now.get(entry.getId());
+			if (by != null && isEnabled(entry))
+			{
+				taken.put(entry, by);
+			}
+		}
+		return taken;
+	}
+
+	/** The catalog entries that show in a group when they are not turned off, in catalog order. */
 	public List<CatalogEntry> membersOf(EffectGroup group)
 	{
 		final List<CatalogEntry> members = new ArrayList<>();
@@ -208,6 +351,40 @@ public class GroupManager
 			}
 		}
 		return members;
+	}
+
+	/** The effects a group shows: those put in it that are not turned off, in catalog order. */
+	public List<CatalogEntry> effectsIn(EffectGroup group)
+	{
+		final List<CatalogEntry> in = membersOf(group);
+		in.removeIf(entry -> !isEnabled(entry));
+		return in;
+	}
+
+	/** True when the group shows this effect. */
+	public boolean isIn(EffectGroup group, CatalogEntry entry)
+	{
+		return isEnabled(entry) && model.owns(group, entry.getId(), entry.getCategory());
+	}
+
+	/** The effects that show nowhere, in catalog order. */
+	public List<CatalogEntry> turnedOff()
+	{
+		final List<CatalogEntry> off = new ArrayList<>();
+		for (CatalogEntry entry : EffectCatalog.all())
+		{
+			if (isTurnedOff(entry.getId(), entry.getCategory()))
+			{
+				off.add(entry);
+			}
+		}
+		return off;
+	}
+
+	/** True when no group shows the effect, hidden or not: it was turned off, or its only group was deleted. */
+	public boolean isTurnedOff(String effectId, EffectCategory category)
+	{
+		return !isEnabled(effectId) || model.groupsOf(effectId, category).isEmpty();
 	}
 
 	public boolean isLayoutMode()
@@ -302,14 +479,69 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 
 	// ---- changes from the side panel ----
 
-	/** Switches one effect on or off. A switched-off effect is never shown, in any group. */
-	public void setEnabled(CatalogEntry entry, boolean enabled)
+	/** Turns an effect off, so that no group shows it. The groups it was in are remembered for {@link #turnOn}. */
+	public void turnOff(CatalogEntry entry)
+	{
+		setEnabled(entry, false);
+	}
+
+	/**
+	 * Puts an effect back in the groups it was in when it was turned off.
+	 *
+	 * @return false when there are none left, so that it has to be added to a group instead
+	 */
+	public boolean turnOn(CatalogEntry entry)
+	{
+		if (model.groupsOf(entry.getId(), entry.getCategory()).isEmpty())
+		{
+			return false;
+		}
+		setEnabled(entry, true);
+		return true;
+	}
+
+	private void setEnabled(CatalogEntry entry, boolean enabled)
 	{
 		final Set<String> next = new HashSet<>(disabled);
 		if (enabled ? next.remove(entry.getId()) : next.add(entry.getId()))
 		{
 			replaceDisabled(next);
 		}
+	}
+
+	/** Adds an effect to a group, or takes it out. Its other groups are left alone; out of its last one, it is turned off. */
+	public void setIn(EffectGroup group, CatalogEntry entry, boolean in)
+	{
+		if (place(group, entry, in))
+		{
+			changed();
+		}
+		if (in)
+		{
+			setEnabled(entry, true);
+		}
+	}
+
+	/** @return true when the groups the effect is in have changed; the caller saves them */
+	private boolean place(EffectGroup group, CatalogEntry entry, boolean in)
+	{
+		// One that was turned off is in no group as far as the user can see, so it comes back only where it is added
+		final List<String> ids = isEnabled(entry) ? model.groupsOf(entry.getId(), entry.getCategory()) : new ArrayList<>();
+		if (in ? ids.contains(group.getId()) : !ids.remove(group.getId()))
+		{
+			return false;
+		}
+		if (in)
+		{
+			ids.add(group.getId());
+		}
+		if (ids.isEmpty())
+		{
+			turnOff(entry);
+			return false;
+		}
+		model.put(entry.getId(), entry.getCategory(), ids);
+		return true;
 	}
 
 	/** The ids of the effects that are switched off. Never changed in place. */
@@ -325,8 +557,7 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		disabled = Collections.unmodifiableSet(next);
 		feed.setDisabled(disabled);
 		samples.clear();
-		configManager.setConfiguration(ImprovedBuffsTimersConfig.GROUP, DISABLED_KEY,
-			gson.toJson(next.stream().sorted().toArray(String[]::new)));
+		save(DISABLED_KEY, gson.toJson(next.stream().sorted().toArray(String[]::new)));
 	}
 
 	// ---- sharing, pasting and resetting ----
@@ -355,6 +586,7 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			shared.anchor = group.getAnchor();
 			shared.columns = group.getColumns();
 			shared.look = group.getLook().isEmpty() ? null : group.getLook();
+			shared.places = group.getPlaces().isEmpty() ? null : group.getPlaces();
 			shared.categories = new ArrayList<>(group.getCategories());
 			shared.effects = new ArrayList<>();
 			for (Map.Entry<String, String> e : model.getMoved().entrySet())
@@ -382,17 +614,29 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			}
 			if (only != null)
 			{
-				// Only what belongs here: the extras travel in the list above and stay extras
+				// As extras, so that whoever uses it keeps them in their own groups too
+				shared.effects.clear();
 				shared.members = new ArrayList<>();
-				for (CatalogEntry entry : membersOf(group))
+				shared.also = new ArrayList<>();
+				for (CatalogEntry entry : effectsIn(group))
 				{
-					if (!isCopy(group, entry))
-					{
-						shared.members.add(entry.getId());
-					}
+					shared.also.add(entry.getId());
 				}
 			}
 			out.add(shared);
+		}
+		if (only == null)
+		{
+			for (EffectGroup group : model.getDeleted())
+			{
+				final SharedGroup shared = new SharedGroup();
+				shared.id = group.getId();
+				shared.name = group.getName();
+				shared.style = GroupStyle.HIDDEN;
+				shared.categories = new ArrayList<>(group.getCategories());
+				shared.deleted = true;
+				out.add(shared);
+			}
 		}
 		return out;
 	}
@@ -408,6 +652,14 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			{
 				continue;
 			}
+			final SharedPosition held = overlay.heldAt();
+			if (held != null)
+			{
+				// Still where a setup put it, so hand on exactly that: measuring it again in a window too
+				// small to hold it would lose the real place
+				out.put(group.getId(), held.named(group.getName()));
+				continue;
+			}
 			final Point location = overlay.getPreferredLocation();
 			final OverlayPosition snap = overlay.getPreferredPosition();
 			if (snap != null || location == null)
@@ -421,7 +673,9 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 				continue;
 			}
 			final Point corner = fixedCorner(overlay.getBounds(), location, loadCorner(group), group.getAnchor());
-			out.put(group.getId(), SharedPosition.of(group.getName(), corner, canvas));
+			final Rectangle bounds = overlay.getBounds();
+			out.put(group.getId(), SharedPosition.of(group.getName(), corner,
+				new Point(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2), canvas));
 		}
 		return out;
 	}
@@ -474,6 +728,7 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 	 */
 	public void replaceGroups(List<SharedGroup> shared)
 	{
+		final Map<String, GroupAnchor> grew = new HashMap<>();
 		for (EffectGroup group : model.getGroups())
 		{
 			final GroupOverlay overlay = overlays.get(group.getId());
@@ -485,7 +740,13 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			{
 				// A new group that happens to reuse this one's id must not turn up in its old place
 				overlayManager.resetOverlay(overlay);
-				saveCorner(group, null);
+				forgetPlace(group);
+			}
+			else
+			{
+				grew.put(group.getId(), group.getAnchor());
+				// Where it is right now, which RuneLite otherwise only saves when the user drags it
+				overlayManager.saveOverlay(overlay);
 			}
 			overlayManager.remove(overlay);
 		}
@@ -494,6 +755,12 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		model = GroupStore.fromJson(gson, gson.toJson(shared), category -> null);
 		for (EffectGroup group : model.getGroups())
 		{
+			final GroupAnchor before = grew.get(group.getId());
+			if (before != null && before != group.getAnchor())
+			{
+				// Saved for a different corner of the group, so it would put this one out by the group's size
+				forgetPlace(group);
+			}
 			addOverlay(group);
 		}
 		changed();
@@ -502,7 +769,8 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 	/**
 	 * Adds one shared group alongside the existing ones. A starting group updates the user's
 	 * matching starting group, and a group with the name of one the user already made updates
-	 * that one, so pasting the same group twice does not pile up copies.
+	 * that one, so pasting the same group twice does not pile up copies. Its effects stay in the
+	 * user's other groups as well.
 	 */
 	public EffectGroup importGroup(SharedGroup shared)
 	{
@@ -538,32 +806,37 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			target.setColumns(shared.columns);
 		}
 		target.setLook(shared.look);
+		target.setPlaces(shared.places);
 
-		final List<String> members = shared.members != null ? shared.members : shared.effects;
-		if (members != null)
+		final Set<String> wanted = new HashSet<>();
+		for (List<String> ids : Arrays.asList(shared.members != null ? shared.members : shared.effects, shared.also))
 		{
-			final Set<String> wanted = new HashSet<>(members);
-			for (CatalogEntry entry : EffectCatalog.all())
+			if (ids != null)
 			{
-				if (wanted.contains(entry.getId()))
-				{
-					model.move(entry.getId(), entry.getCategory(), target.getId());
-				}
+				wanted.addAll(ids);
 			}
 		}
-		if (shared.also != null)
-		{
-			final Set<String> extras = new HashSet<>(shared.also);
-			for (CatalogEntry entry : EffectCatalog.all())
-			{
-				if (extras.contains(entry.getId()))
-				{
-					model.setAlso(entry.getId(), entry.getCategory(), target.getId(), true);
-				}
-			}
-		}
+		addAll(target, entry -> wanted.contains(entry.getId()));
 		changed();
 		return target;
+	}
+
+	/** Adds every effect that fits to a group, turning on any that were off. The caller saves the groups. */
+	private void addAll(EffectGroup group, Predicate<CatalogEntry> wanted)
+	{
+		final Set<String> off = new HashSet<>(disabled);
+		for (CatalogEntry entry : EffectCatalog.all())
+		{
+			if (wanted.test(entry))
+			{
+				place(group, entry, true);
+				off.remove(entry.getId());
+			}
+		}
+		if (off.size() != disabled.size())
+		{
+			replaceDisabled(off);
+		}
 	}
 
 	/**
@@ -623,13 +896,13 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		overlayManager.resetOverlay(overlay);
 		if (position.snap != null)
 		{
-			saveCorner(group, null);
+			forgetPlace(group);
 			if (SNAP_POSITIONS.contains(position.snap))
 			{
 				overlay.setPreferredPosition(OverlayPosition.valueOf(position.snap));
 				overlayManager.saveOverlay(overlay);
 			}
-			overlay.placed(null);
+			overlay.placed(null, null);
 			return;
 		}
 
@@ -640,7 +913,8 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		// top left to suit its size the next time it is drawn
 		overlay.setPreferredLocation(corner);
 		overlayManager.saveOverlay(overlay);
-		overlay.placed(anchored ? corner : null);
+		savePin(group, position);
+		overlay.placed(anchored ? corner : null, position);
 	}
 
 	/** Puts every group back where RuneLite places a new overlay. */
@@ -651,9 +925,9 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			final GroupOverlay overlay = overlays.get(group.getId());
 			if (overlay != null)
 			{
-				saveCorner(group, null);
+				forgetPlace(group);
 				overlayManager.resetOverlay(overlay);
-				overlay.placed(null);
+				overlay.placed(null, null);
 			}
 		}
 	}
@@ -664,11 +938,15 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		testStart = 0;
 		samples.clear();
 		layoutMode = on;
+		feed.invalidate();
 	}
 
-	public EffectGroup createGroup(String name)
+	/** Makes a group that shows these effects at these places, or everywhere when there are none. */
+	public EffectGroup createGroup(String name, GroupPlaces places, Collection<CatalogEntry> effects)
 	{
 		final EffectGroup group = model.create(name, GroupStyle.TEXT_LIST);
+		group.setPlaces(places);
+		addAll(group, effects::contains);
 		addOverlay(group);
 		changed();
 		return group;
@@ -681,9 +959,11 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 			final GroupOverlay overlay = overlays.remove(group.getId());
 			if (overlay != null)
 			{
+				// A new group that happens to reuse this one's id must not turn up in its old place
+				overlayManager.resetOverlay(overlay);
+				forgetPlace(group);
 				overlayManager.remove(overlay);
 			}
-			saveCorner(group, null);
 			changed();
 		}
 	}
@@ -740,6 +1020,51 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		}
 	}
 
+	/** The size of the game window that overlays are placed in. */
+	public Dimension windowSize()
+	{
+		return window.get();
+	}
+
+	/** Where the plugin placed a group and is still holding it, or null. */
+	@Nullable
+	public SharedPosition loadPin(EffectGroup group)
+	{
+		final String saved = configManager.getConfiguration(ImprovedBuffsTimersConfig.GROUP, PIN_KEY_PREFIX + group.getId());
+		if (saved == null)
+		{
+			return null;
+		}
+		try
+		{
+			return gson.fromJson(saved, SharedPosition.class);
+		}
+		catch (JsonParseException e)
+		{
+			return null;
+		}
+	}
+
+	/** @param position the place to hold the group at in windows of other sizes, or null to forget it */
+	public void savePin(EffectGroup group, @Nullable SharedPosition position)
+	{
+		final String key = PIN_KEY_PREFIX + group.getId();
+		if (position == null)
+		{
+			configManager.unsetConfiguration(ImprovedBuffsTimersConfig.GROUP, key);
+		}
+		else
+		{
+			configManager.setConfiguration(ImprovedBuffsTimersConfig.GROUP, key, gson.toJson(position));
+		}
+	}
+
+	private void forgetPlace(EffectGroup group)
+	{
+		saveCorner(group, null);
+		savePin(group, null);
+	}
+
 	/** @param corner the corner to remember, or null to forget it */
 	public void saveCorner(EffectGroup group, @Nullable Point corner)
 	{
@@ -766,30 +1091,13 @@ public List<ActiveEffect> samplesFor(EffectGroup group)
 		changed();
 	}
 
-	public void move(CatalogEntry entry, EffectGroup target)
-	{
-		model.move(entry.getId(), entry.getCategory(), target.getId());
-		changed();
-	}
-
-	/** True when the group shows the effect as an extra, on top of the group it belongs to. */
-	public boolean isCopy(EffectGroup group, CatalogEntry entry)
-	{
-		return model.isCopy(group, entry.getId(), entry.getCategory());
-	}
-
-	/** Shows an effect in a group on top of the one it belongs to, or stops doing so. */
-	public void setAlsoShown(CatalogEntry entry, EffectGroup group, boolean on)
-	{
-		model.setAlso(entry.getId(), entry.getCategory(), group.getId(), on);
-		changed();
-	}
-
-	/** Gives one effect a new group of its own, so it can be placed independently. */
-	public EffectGroup popOut(CatalogEntry entry)
+	/** Moves an effect out of a group into a new one of its own, so it can be placed independently. */
+	public EffectGroup popOut(CatalogEntry entry, EffectGroup from)
 	{
 		final EffectGroup group = model.create(entry.getName(), GroupStyle.ICON_GRID);
-		model.move(entry.getId(), entry.getCategory(), group.getId());
+		// Added before it is taken out, so that it is never in no group at all
+		place(group, entry, true);
+		place(from, entry, false);
 		addOverlay(group);
 		changed();
 		return group;

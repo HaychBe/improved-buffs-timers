@@ -158,6 +158,7 @@ public final class ShareCodec
 				}
 				g.name = cleanName(g.name);
 				g.look = g.look == null || g.look.isEmpty() ? null : g.look.cleaned();
+				g.places = g.places == null || g.places.cleaned().isEmpty() ? null : g.places.cleaned();
 				g.effects = knownOnly(g.effects, knownEffect);
 				g.also = knownOnly(g.also, knownEffect);
 				g.members = knownOnly(g.members, knownEffect);
@@ -188,6 +189,8 @@ public final class ShareCodec
 				pos.name = pos.name == null ? null : cleanName(pos.name);
 				pos.x = Math.max(0, Math.min(MAX_DISTANCE, pos.x));
 				pos.y = Math.max(0, Math.min(MAX_DISTANCE, pos.y));
+				pos.centreX = pos.centreX == null ? null : Integer.valueOf(Math.max(-MAX_DISTANCE, Math.min(MAX_DISTANCE, pos.centreX)));
+				pos.centreY = pos.centreY == null ? null : Integer.valueOf(Math.max(-MAX_DISTANCE, Math.min(MAX_DISTANCE, pos.centreY)));
 				if (pos.snap != null && !PLAIN_VALUE.matcher(pos.snap).matches())
 				{
 					pos.snap = SharedPosition.DEFAULT;

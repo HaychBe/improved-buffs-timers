@@ -30,10 +30,16 @@ public final class GroupStore
 		GroupAnchor anchor;
 		Integer columns;
 		GroupLook look;
+		GroupPlaces places;
 		List<EffectCategory> categories;
 		List<String> effects;
 		/** Effects shown here on top of the group they belong to. Left out when there are none. */
 		List<String> also;
+		/**
+		 * True for a starting group the user has deleted, saved so that it is not put back. Versions
+		 * before this was added see a group that is hidden.
+		 */
+		Boolean deleted;
 	}
 
 	private GroupStore()
@@ -53,6 +59,7 @@ public final class GroupStore
 			saved.anchor = group.getAnchor();
 			saved.columns = group.getColumns();
 			saved.look = group.getLook().isEmpty() ? null : group.getLook();
+			saved.places = group.getPlaces().isEmpty() ? null : group.getPlaces();
 			saved.categories = new ArrayList<>(group.getCategories());
 			saved.effects = new ArrayList<>();
 			for (Map.Entry<String, String> e : model.getMoved().entrySet())
@@ -80,6 +87,16 @@ public final class GroupStore
 			}
 			out.add(saved);
 		}
+		for (EffectGroup group : model.getDeleted())
+		{
+			final SavedGroup saved = new SavedGroup();
+			saved.id = group.getId();
+			saved.name = group.getName();
+			saved.style = GroupStyle.HIDDEN;
+			saved.categories = new ArrayList<>(group.getCategories());
+			saved.deleted = true;
+			out.add(saved);
+		}
 		return gson.toJson(out);
 	}
 
@@ -94,6 +111,7 @@ public final class GroupStore
 		final Map<String, Set<String>> also = new HashMap<>();
 		final Set<String> ids = new HashSet<>();
 		final Set<EffectCategory> owned = EnumSet.noneOf(EffectCategory.class);
+		final List<EffectGroup> deleted = new ArrayList<>();
 
 		SavedGroup[] saved = null;
 		if (json != null && !json.isEmpty())
@@ -134,6 +152,14 @@ public final class GroupStore
 					s.name == null || s.name.trim().isEmpty() ? "Group" : s.name,
 					s.style != null ? s.style : GroupStyle.TEXT_LIST,
 					categories);
+				if (s.deleted != null && s.deleted)
+				{
+					if (group.isBuiltIn())
+					{
+						deleted.add(group);
+					}
+					continue;
+				}
 				if (s.sort != null)
 				{
 					group.setSort(s.sort);
@@ -147,6 +173,7 @@ public final class GroupStore
 					group.setColumns(s.columns);
 				}
 				group.setLook(s.look);
+				group.setPlaces(s.places);
 				groups.add(group);
 
 				if (s.effects != null)
@@ -172,7 +199,18 @@ public final class GroupStore
 			}
 		}
 
-		// Every category needs a built-in group to catch its effects
+		if (groups.isEmpty())
+		{
+			// There has to be something to show effects in
+			for (EffectGroup group : deleted)
+			{
+				owned.removeAll(group.getCategories());
+				ids.remove(group.getId());
+			}
+			deleted.clear();
+		}
+
+		// Every category starts with a group of its own, unless the user has deleted it
 		for (EffectCategory category : EffectCategory.values())
 		{
 			if (!owned.contains(category))
@@ -188,6 +226,6 @@ public final class GroupStore
 			}
 		}
 
-		return new GroupModel(groups, moved, also);
+		return new GroupModel(groups, moved, also, deleted);
 	}
 }

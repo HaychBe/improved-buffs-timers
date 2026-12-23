@@ -3,9 +3,11 @@ package com.improvedbuffstimers.overlay;
 import com.improvedbuffstimers.effect.ActiveEffect;
 import com.improvedbuffstimers.effect.EffectFeed;
 import com.improvedbuffstimers.group.EffectGroup;
+import com.improvedbuffstimers.group.GroupAnchor;
 import com.improvedbuffstimers.group.GroupLook;
 import com.improvedbuffstimers.group.GroupManager;
 import com.improvedbuffstimers.group.GroupStyle;
+import com.improvedbuffstimers.share.SharedPosition;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -49,6 +51,8 @@ public class GroupOverlay extends Overlay
 	private RenderOptions options;
 	private final List<ActiveEffect> visible = new ArrayList<>();
 	private final Dimension layoutSize = new Dimension();
+	/** How wide the effects came out last time in layout mode, to line them up with the right of a longer name. */
+	private int layoutContentWidth;
 	private final AnchorTracker anchorTracker = new AnchorTracker();
 	private boolean cornerSaved;
 	// Set from the Swing thread when the overlay is put somewhere new from outside; read while drawing
@@ -56,6 +60,12 @@ public class GroupOverlay extends Overlay
 	/** Set once RuneLite has laid the overlay out, after which its bounds say where it is on screen. */
 	private volatile boolean drawn;
 	private volatile Point placedCorner;
+	private volatile SharedPosition placedPin;
+	private final WindowPin pin = new WindowPin();
+	/** The place the group is being held at, for other threads to read; null once the user has moved it. */
+	private volatile SharedPosition heldAt;
+	/** The growth direction the held place was worked out for. */
+	private GroupAnchor pinAnchor;
 
 	public GroupOverlay(Plugin plugin, EffectGroup group, GroupManager manager, EffectFeed feed,
 		Map<GroupStyle, StyleRenderer> renderers, RenderOptions options, Runnable openPanel)
@@ -71,6 +81,9 @@ public class GroupOverlay extends Overlay
 		final Point corner = manager.loadCorner(group);
 		anchorTracker.restore(group.getAnchor(), corner);
 		cornerSaved = corner != null;
+		pinAnchor = group.getAnchor();
+		pin.set(manager.loadPin(group));
+		heldAt = pin.get();
 		setPosition(OverlayPosition.TOP_LEFT);
 		setPriority(PRIORITY_MED);
 		// Shown when the overlay is Shift-right-clicked in the game
@@ -96,13 +109,24 @@ public class GroupOverlay extends Overlay
 			final Point corner = placedCorner;
 			anchorTracker.restore(group.getAnchor(), corner);
 			cornerSaved = corner != null;
-			// Saved from here so that it cannot be undone by a frame drawn while the move was under way
+			// Saved from here, like the held place below, so that it cannot be undone by a frame drawn while the move was under way
 			manager.saveCorner(group, corner);
+			pinAnchor = group.getAnchor();
+			final SharedPosition hold = placedPin;
+			manager.savePin(group, hold);
+			pin.set(hold);
 		}
+		followWindow();
 
 		final StyleRenderer renderer = renderers.get(group.getStyle());
 		if (renderer == null)
 		{
+			return null;
+		}
+
+		if (!manager.isLayoutMode() && !manager.isAtPlace(group))
+		{
+			// A group with places draws nothing away from them; layout mode still shows it, to be positioned
 			return null;
 		}
 
@@ -121,7 +145,7 @@ public class GroupOverlay extends Overlay
 				return null;
 			}
 			group.getSort().sort(visible);
-			return anchored(renderer.render(graphics, visible, options, group.getColumns(), now));
+			return anchored(renderer.render(graphics, visible, options, group.getColumns(), group.getAnchor(), now));
 		}
 
 		if (visible.isEmpty())
@@ -140,21 +164,75 @@ public class GroupOverlay extends Overlay
 		return anchored(renderLayout(graphics, renderer, now));
 	}
 
-	/**
-	 * Call after moving the overlay from outside (a pasted or reset layout), so that it starts
-	 * again from its new place instead of carrying on from the old one.
-	 *
-	 * @param corner the group's fixed corner when it grows up or to the left, else null
-	 */
 	public boolean hasBeenDrawn()
 	{
 		return drawn;
 	}
 
-	public void placed(@Nullable Point corner)
+	/** The place this group is being held at as the window changes size, or null when the user has moved it since. */
+	@Nullable
+	public SharedPosition heldAt()
+	{
+		return heldAt;
+	}
+
+	/**
+	 * Call after moving the overlay from outside (a pasted or reset layout), so that it starts
+	 * again from its new place instead of carrying on from the old one.
+	 *
+	 * @param corner the group's fixed corner when it grows up or to the left, else null
+	 * @param hold   the place to hold it at as the window changes size, or null for none
+	 */
+	public void placed(@Nullable Point corner, @Nullable SharedPosition hold)
 	{
 		placedCorner = corner;
+		placedPin = hold;
+		heldAt = hold;
 		placed = true;
+	}
+
+	/** Moves a group the plugin placed when the window has a new size. The move shows from the next frame. */
+	private void followWindow()
+	{
+		final Point from = getPreferredLocation();
+		final Point corner = pin.update(from, manager.windowSize());
+		if (corner != null)
+		{
+			if (pinAnchor == GroupAnchor.TOP_LEFT)
+			{
+				setPreferredLocation(corner);
+				pin.moved(from, corner);
+			}
+			else
+			{
+				// The top left follows from the corner once the group is drawn and its size is known
+				anchorTracker.restore(pinAnchor, corner);
+			}
+		}
+		if (!placed)
+		{
+			heldAt = pin.get();
+		}
+		if (pin.shouldForget())
+		{
+			manager.savePin(group, null);
+		}
+	}
+
+	/** After the growth direction changes, holds the group by its new fixed corner instead of the old one. */
+	private void repin(int width, int height)
+	{
+		final GroupAnchor anchor = group.getAnchor();
+		if (anchor == pinAnchor)
+		{
+			return;
+		}
+		final SharedPosition next = pin.regrow(pinAnchor, anchor, width, height);
+		pinAnchor = anchor;
+		if (next != null)
+		{
+			manager.savePin(group, next);
+		}
 	}
 
 	/**
@@ -168,10 +246,13 @@ public class GroupOverlay extends Overlay
 			return null;
 		}
 
-		final Point target = anchorTracker.update(group.getAnchor(), getPreferredLocation(), drawn.width, drawn.height);
+		repin(drawn.width, drawn.height);
+		final Point from = getPreferredLocation();
+		final Point target = anchorTracker.update(group.getAnchor(), from, drawn.width, drawn.height);
 		if (target != null)
 		{
 			setPreferredLocation(target);
+			pin.moved(from, target);
 		}
 
 		if (anchorTracker.isUnanchored())
@@ -205,11 +286,13 @@ public class GroupOverlay extends Overlay
 		int height = labelHeight;
 		if (!visible.isEmpty())
 		{
-			g.translate(0, labelHeight);
-			final Dimension drawn = renderer.render(g, visible, options, group.getColumns(), now);
-			g.translate(0, -labelHeight);
+			final int shift = group.getAnchor().isRight() ? Math.max(0, labelWidth - layoutContentWidth) : 0;
+			g.translate(shift, labelHeight);
+			final Dimension drawn = renderer.render(g, visible, options, group.getColumns(), group.getAnchor(), now);
+			g.translate(-shift, -labelHeight);
 			if (drawn != null)
 			{
+				layoutContentWidth = drawn.width;
 				width = Math.max(width, drawn.width);
 				height += drawn.height;
 			}

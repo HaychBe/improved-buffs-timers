@@ -23,7 +23,7 @@ The text starts with `IBT1:` and fits in a single chat message.
 
 ## Copy one group
 
-Click the three dots on the group's header and choose **Copy this group...**. This shares just that group: its settings, the effects in it, and optionally its position and its effects' alerts and colours.
+Open the group, click the three dots beside its name and choose **Copy this group...**. This shares just that group: its settings, the effects in it, and optionally its position and its effects' alerts and colours.
 
 ## Paste a setup
 
@@ -34,7 +34,7 @@ Click the three dots on the group's header and choose **Copy this group...**. Th
 What happens depends on what was shared:
 
 - **A whole setup**: each part you tick replaces what you have. Parts you leave unticked are untouched, so you can take someone's groups and keep your own positions.
-- **A single group**: it is added to your groups. If you already have a group with that name, that group is updated instead. The effects it holds are taken out of the groups they were in.
+- **A single group**: it is added to your groups. If you already have a group with that name, that group is updated instead. Its effects are added to it and stay in your other groups too; any you had turned off are turned on, in that group only.
 
 ## Saved setups
 
@@ -53,11 +53,11 @@ Switching can be undone with **Undo last paste, load or reset** in the Share men
 
 Copying, pasting or resetting positions needs you to be logged in, because they are measured against the game view.
 
-Positions are saved as a distance from the nearest edges of the game window. A group that sat just left of the inventory on the sharer's screen sits just left of the inventory on yours, whatever size your window is. If the two layouts are very different (fixed against resizable mode, say), expect to nudge a group or two.
+Positions are saved as a distance from the nearest edges of the game window, or from its centre for a group in the middle. A group that sat just left of the inventory on the sharer's screen sits just left of the inventory on yours, whatever size your window is. It keeps that distance if you resize the window later, or open the same setup on another PC. If the two layouts are very different (fixed against resizable mode, say), expect to nudge a group or two.
 
 ## Reset to defaults
 
-Click **Share**, then **Reset to defaults...**, and tick the parts to reset. Resetting groups removes any groups you made and puts every effect back in its starting group.
+Click **Share**, then **Reset to defaults...**, and tick the parts to reset. Resetting groups removes any groups you made, brings back any of the four starting groups you deleted, and puts every effect back in the group it started in. Effects you turned off stay off unless you reset that part too.
 
 ## Undo
 

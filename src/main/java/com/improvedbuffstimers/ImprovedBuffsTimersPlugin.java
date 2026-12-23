@@ -18,18 +18,27 @@ import com.improvedbuffstimers.effect.TzhaarTimer;
 import com.improvedbuffstimers.effect.VarTimers;
 import com.improvedbuffstimers.group.GroupManager;
 import com.improvedbuffstimers.overlay.RenderOptions;
+import com.improvedbuffstimers.group.BuiltInPlace;
 import com.improvedbuffstimers.share.ShareManager;
 import com.improvedbuffstimers.ui.ConfigPanel;
 import com.improvedbuffstimers.ui.Icons;
 import java.awt.Color;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.Player;
 import net.runelite.api.SoundEffectVolume;
+import net.runelite.api.WorldEntity;
+import net.runelite.api.WorldView;
+import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ActorDeath;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
@@ -41,6 +50,7 @@ import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import com.improvedbuffstimers.overlay.BarColorStore;
@@ -150,7 +160,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		barColors.load();
 		expiryWatcher.reset();
 		sampleWatcher.reset();
-		groups = new GroupManager(this, overlayManager, configManager, gson, feed, iconCache, options, this::openPanel);
+		groups = new GroupManager(this, overlayManager, configManager, gson, feed, iconCache, options, this::openPanel, client::getRealDimensions);
 		groups.setSampleFirst(id -> alerts.get(id).isAny());
 		applyConfig();
 		groups.start();
@@ -213,12 +223,61 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		effects.pruneExpired();
 		freezes.onGameTick();
 		boosts.onGameTick();
+		updatePlace();
+	}
+
+	/** Works out where the player is, for groups that only show at certain places. */
+	private void updatePlace()
+	{
+		int region = -1;
+		final Player player = client.getLocalPlayer();
+		if (player != null)
+		{
+			final LocalPoint local = inMainWorld(player.getLocalLocation());
+			if (local != null)
+			{
+				// In an instance this is the square it was copied from, the same for everyone's copy
+				region = WorldPoint.fromLocalInstance(client, local).getRegionID();
+			}
+		}
+		setLocation(region, BuiltInPlace.signalled(client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON),
+			client.getVarbitValue(VarbitID.TOB_CLIENT_PARTYSTATUS), client.getTopLevelWorldView().isInstance()));
+	}
+
+	/** A boat's deck is a little map of its own; this gives where on the main map someone aboard is. */
+	@Nullable
+	private LocalPoint inMainWorld(@Nullable LocalPoint point)
+	{
+		if (point == null || point.getWorldView() == WorldView.TOPLEVEL)
+		{
+			return point;
+		}
+		final WorldEntity boat = client.getTopLevelWorldView().worldEntities().byIndex(point.getWorldView());
+		return boat != null ? boat.transformToMainWorld(point) : null;
+	}
+
+	private void setLocation(int region, Set<BuiltInPlace> signals)
+	{
+		if (groups.setLocation(region, signals))
+		{
+			SwingUtilities.invokeLater(() ->
+			{
+				if (panel != null)
+				{
+					panel.locationChanged();
+				}
+			});
+		}
 	}
 
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event)
 	{
 		tzhaar.onGameStateChanged(event.getGameState());
+		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
+		{
+			setLocation(-1, Collections.emptySet());
+		}
 		if (event.getGameState() == GameState.LOADING)
 		{
 			varTimers.onLoading();
@@ -297,7 +356,8 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 			openPanel();
 			return;
 		}
-		if (ImprovedBuffsTimersConfig.GROUP.equals(event.getGroup()) && event.getKey().startsWith(GroupManager.CORNER_KEY_PREFIX))
+		if (ImprovedBuffsTimersConfig.GROUP.equals(event.getGroup())
+			&& (event.getKey().startsWith(GroupManager.CORNER_KEY_PREFIX) || event.getKey().startsWith(GroupManager.PIN_KEY_PREFIX)))
 		{
 			// A group's saved position, written by the overlay itself; nothing to re-apply
 			return;
@@ -364,7 +424,7 @@ public class ImprovedBuffsTimersPlugin extends Plugin
 		{
 			final ActiveEffect effect = due.get(i);
 			final AlertSettings settings = alerts.get(effect.getId());
-			if (!settings.isAny() || !groups.isEnabled(effect.getId()))
+			if (!settings.isAny() || groups.isTurnedOff(effect.getId(), effect.getCategory()))
 			{
 				continue;
 			}

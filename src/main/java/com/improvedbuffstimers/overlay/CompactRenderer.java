@@ -2,6 +2,7 @@ package com.improvedbuffstimers.overlay;
 
 import com.improvedbuffstimers.effect.ActiveEffect;
 import com.improvedbuffstimers.effect.IconCache;
+import com.improvedbuffstimers.group.GroupAnchor;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
@@ -27,7 +28,7 @@ public class CompactRenderer implements StyleRenderer
 	}
 
 	@Override
-	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, int columns, long now)
+	public Dimension render(Graphics2D g, List<ActiveEffect> effects, RenderOptions options, int columns, GroupAnchor anchor, long now)
 	{
 		final int count = effects.size();
 		if (count == 0)
@@ -55,7 +56,7 @@ public class CompactRenderer implements StyleRenderer
 		int y = 0;
 		for (int i = 0; i < count; i++)
 		{
-			final ActiveEffect e = effects.get(i);
+			final ActiveEffect e = effects.get(anchor.row(i, count));
 			final int baseline = y + baselineOffset;
 
 			if (!showIcons)
