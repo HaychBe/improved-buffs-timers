@@ -55,7 +55,7 @@ Short step-by-step guides:
 
 ## Versions
 
-This is version 1.1.0. See the [changelog](CHANGELOG.md) for what each version changed.
+This is version 1.1.1. See the [changelog](CHANGELOG.md) for what each version changed.
 
 ## Licence
 

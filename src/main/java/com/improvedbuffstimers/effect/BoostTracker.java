@@ -35,6 +35,7 @@ import java.util.Set;
 import net.runelite.api.Client;
 import net.runelite.api.Prayer;
 import net.runelite.api.Skill;
+import net.runelite.api.gameval.SpriteID;
 
 /**
  * Tracks boosted and drained stats and the time until they next move back toward their base
@@ -54,8 +55,12 @@ public class BoostTracker
 	public static final String NEXT_DRAIN_ID = "BOOST_NEXT_DRAIN";
 	public static final String NEXT_RESTORE_ID = "BOOST_NEXT_RESTORE";
 
-	private static final Color DRAINED = new Color(238, 51, 51);
-	private static final Color BOOSTED = Color.GREEN;
+	static final Color DRAINED = new Color(238, 51, 51);
+	static final Color BOOSTED = Color.GREEN;
+
+	/** The game's stats icon, with which way the stats are about to move. */
+	private static final IconRef NEXT_DRAIN_ICON = IconRef.sprite(SpriteID.SideIcons._1, IconRef.Sign.MINUS);
+	private static final IconRef NEXT_RESTORE_ICON = IconRef.sprite(SpriteID.SideIcons._1, IconRef.Sign.PLUS);
 
 	private static final Set<Skill> COMBAT_SKILLS = ImmutableSet.of(
 		Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC);
@@ -104,8 +109,8 @@ public class BoostTracker
 				list.add(new CatalogEntry(boostId(skill), skill.getName(), EffectCategory.BOOST, IconRef.skill(skill)));
 			}
 		}
-		list.add(new CatalogEntry(NEXT_DRAIN_ID, "Next drain", EffectCategory.BOOST, null));
-		list.add(new CatalogEntry(NEXT_RESTORE_ID, "Next restore", EffectCategory.BOOST, null));
+		list.add(new CatalogEntry(NEXT_DRAIN_ID, "Next drain", EffectCategory.BOOST, NEXT_DRAIN_ICON));
+		list.add(new CatalogEntry(NEXT_RESTORE_ID, "Next restore", EffectCategory.BOOST, NEXT_RESTORE_ICON));
 		return list;
 	}
 
@@ -198,7 +203,7 @@ public class BoostTracker
 			final int down = changeDownTicks();
 			if (down > 0)
 			{
-				list.add(countdown(NEXT_DRAIN_ID, "Next drain", down, Math.max(down, 100)));
+				list.add(countdown(NEXT_DRAIN_ID, "Next drain", NEXT_DRAIN_ICON, down, Math.max(down, 100)));
 			}
 			else
 			{
@@ -208,7 +213,7 @@ public class BoostTracker
 			final int up = changeUpTicks();
 			if (up > 0)
 			{
-				list.add(countdown(NEXT_RESTORE_ID, "Next restore", up, 100));
+				list.add(countdown(NEXT_RESTORE_ID, "Next restore", NEXT_RESTORE_ICON, up, 100));
 			}
 			else
 			{
@@ -219,9 +224,9 @@ public class BoostTracker
 		active = Collections.unmodifiableList(list);
 	}
 
-	private ActiveEffect countdown(String id, String name, int ticks, int totalTicks)
+	private ActiveEffect countdown(String id, String name, IconRef icon, int ticks, int totalTicks)
 	{
-		return new ActiveEffect(id, name, EffectCategory.BOOST, null,
+		return new ActiveEffect(id, name, EffectCategory.BOOST, icon,
 			lastTickMillis + ticks * EffectTracker.TICK_MILLIS, totalTicks * EffectTracker.TICK_MILLIS, null, null);
 	}
 

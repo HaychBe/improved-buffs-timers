@@ -1,5 +1,6 @@
 package com.improvedbuffstimers.effect;
 
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -71,6 +72,7 @@ public class IconCache
 		if (img == null)
 		{
 			img = fit(e.source, size);
+			sign(img, ref.getSign());
 			e.scaled.put(size, img);
 		}
 		return img;
@@ -104,6 +106,40 @@ public class IconCache
 				break;
 		}
 		return e;
+	}
+
+	/**
+	 * Draws a plus or minus with a dark edge in the top right corner. Drawn at the size it is shown
+	 * rather than scaled with the icon, so it stays sharp on small ones.
+	 */
+	static void sign(BufferedImage icon, IconRef.Sign sign)
+	{
+		if (sign == IconRef.Sign.NONE)
+		{
+			return;
+		}
+		final int size = icon.getWidth();
+		final int thick = Math.max(2, size / 8);
+		// Room for the same length on both sides of the middle, so the plus is even
+		final int arm = Math.max(2, (int) Math.round(size * 0.45 - thick) / 2);
+		final int length = arm * 2 + thick;
+		final int left = size - length - 2;
+
+		final Graphics2D g = icon.createGraphics();
+		final boolean plus = sign == IconRef.Sign.PLUS;
+		g.setColor(Color.BLACK);
+		g.fillRect(left, arm, length + 2, thick + 2);
+		if (plus)
+		{
+			g.fillRect(left + arm, 0, thick + 2, length + 2);
+		}
+		g.setColor(plus ? BoostTracker.BOOSTED : BoostTracker.DRAINED);
+		g.fillRect(left + 1, arm + 1, length, thick);
+		if (plus)
+		{
+			g.fillRect(left + arm + 1, 1, thick, length);
+		}
+		g.dispose();
 	}
 
 	/** Scales the image to fit a size x size square, keeping its shape and centring it. */

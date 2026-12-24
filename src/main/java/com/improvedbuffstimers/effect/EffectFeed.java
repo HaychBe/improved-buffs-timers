@@ -2,7 +2,12 @@ package com.improvedbuffstimers.effect;
 
 import com.google.common.collect.ImmutableMap;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -12,7 +17,8 @@ import net.runelite.api.Skill;
 /**
  * The single list of effects the overlays draw: timers and stat boosts together. When linking
  * is on, a timed potion that boosts stats is folded into those stats' rows (the Ranged row
- * shows both "+12" and the divine ranging time), and the potion's own row is dropped.
+ * shows both "+12" and the divine ranging time), and the potion's own row is dropped. A potion
+ * that runs out stays on those rows while it is still on show as expired.
  *
  * {@link #get()} is called every frame on the client thread and only rebuilds when something
  * actually changed.
@@ -47,6 +53,19 @@ public class EffectFeed
 
 	private static final String[] NO_LINKS = new String[0];
 
+	/** Where each stat comes in the boosts, for putting back the line of a boost that has gone. */
+	private static final Map<String, Integer> BOOST_ORDER = boostOrder();
+
+	private static Map<String, Integer> boostOrder()
+	{
+		final Map<String, Integer> order = new HashMap<>();
+		for (Skill skill : Skill.values())
+		{
+			order.put(BoostTracker.boostId(skill), skill.ordinal());
+		}
+		return order;
+	}
+
 	/** Ids of the stat boost lines a timed potion is shown on when linking is on; empty for anything else. */
 	public static String[] linkedBoosts(String effectId)
 	{
@@ -65,6 +84,8 @@ public class EffectFeed
 	private List<ActiveEffect> lastEffects;
 	private List<ActiveEffect> lastBoosts;
 	private List<ActiveEffect> merged = Collections.emptyList();
+	/** The boost lines each potion was last shown on, by potion and then boost id. */
+	private final Map<String, Map<String, ActiveEffect>> shownOn = new HashMap<>();
 
 	public EffectFeed(EffectTracker effects, BoostTracker boosts)
 	{
@@ -113,7 +134,10 @@ public class EffectFeed
 			dirty = false;
 			lastEffects = a;
 			lastBoosts = b;
-			merged = merge(without(a, disabled), without(b, disabled), linkBoosts, shown, System.currentTimeMillis());
+			final Set<String> off = disabled;
+			final BiPredicate<String, EffectCategory> drawn = shown;
+			merged = merge(without(a, off), without(b, off), linkBoosts,
+				(id, category) -> !off.contains(id) && drawn.test(id, category), System.currentTimeMillis(), shownOn);
 		}
 		return merged;
 	}
@@ -138,32 +162,41 @@ public class EffectFeed
 	static List<ActiveEffect> merge(List<ActiveEffect> timers, List<ActiveEffect> boostRows, boolean link,
 		BiPredicate<String, EffectCategory> shown)
 	{
-		return merge(timers, boostRows, link, shown, 0);
+		return merge(timers, boostRows, link, shown, 0, new HashMap<>());
 	}
 
 	/**
-	 * @param now timers that ended before this are not combined with boosts: one that has run out
-	 *            and is only still on show as expired no longer holds anything up
+	 * @param now timers that ended before this no longer hold up a boost, and are only still on
+	 *            show as expired
+	 * @param shownOn the boost lines each potion was last shown on, kept from one call to the next.
+	 *            A potion that has run out stays on them, although the game has usually taken the
+	 *            boost away by then, instead of turning up as a line of its own somewhere else.
 	 */
 	static List<ActiveEffect> merge(List<ActiveEffect> timers, List<ActiveEffect> boostRows, boolean link,
-		BiPredicate<String, EffectCategory> shown, long now)
+		BiPredicate<String, EffectCategory> shown, long now, Map<String, Map<String, ActiveEffect>> shownOn)
 	{
 		final List<ActiveEffect> out = new ArrayList<>(timers.size() + boostRows.size());
 		if (!link)
 		{
 			out.addAll(timers);
 			out.addAll(boostRows);
+			shownOn.clear();
 			return out;
 		}
 
 		final ActiveEffect[] rows = boostRows.toArray(new ActiveEffect[0]);
 		final boolean[] linked = new boolean[rows.length];
 		boolean anyLinked = false;
+		// Lines of boosts that have gone, still needed to show a potion as expired
+		final Map<String, ActiveEffect> gone = new LinkedHashMap<>();
+		final Set<String> timerIds = new HashSet<>();
 
 		for (ActiveEffect timer : timers)
 		{
 			final String[] targets = LINKS.get(timer.getId());
 			boolean absorbed = false;
+			timerIds.add(timer.getId());
+			final Map<String, ActiveEffect> on = new LinkedHashMap<>();
 			if (targets != null && timer.isTimed() && timer.getEndMillis() > now)
 			{
 				for (String target : targets)
@@ -178,12 +211,33 @@ public class EffectFeed
 						// If two potions cover the same stat, the longer-lasting one is shown
 						if (!linked[i] || timer.getEndMillis() > row.getEndMillis())
 						{
-							rows[i] = new ActiveEffect(row.getId(), row.getName(), row.getCategory(), row.getIcon(),
-								timer.getEndMillis(), timer.getTotalMillis(), row.getText(), row.getTextColor());
+							rows[i] = withTime(row, timer, row.getText());
 							linked[i] = true;
 						}
+						on.put(target, row);
 						absorbed = true;
 						anyLinked = true;
+					}
+				}
+			}
+			if (targets != null && timer.isTimed())
+			{
+				if (timer.getEndMillis() - now > EffectTracker.RAN_OUT_MILLIS)
+				{
+					shownOn.put(timer.getId(), on);
+				}
+				else
+				{
+					// Running out: the boost can go a moment before the timer does, so nothing is forgotten now
+					final Map<String, ActiveEffect> before = shownOn.computeIfAbsent(timer.getId(), id -> new LinkedHashMap<>());
+					before.putAll(on);
+					for (ActiveEffect line : before.values())
+					{
+						if (!on.containsKey(line.getId()) && shown.test(line.getId(), line.getCategory()))
+						{
+							keepOnLine(timer, line, rows, linked, gone);
+							absorbed = true;
+						}
 					}
 				}
 			}
@@ -193,6 +247,8 @@ public class EffectFeed
 			}
 		}
 
+		shownOn.keySet().retainAll(timerIds);
+
 		// "Next drain" only means something for boosts that are not being held up by a potion
 		boolean anyFreeBoost = false;
 		for (int i = 0; i < rows.length; i++)
@@ -200,7 +256,13 @@ public class EffectFeed
 			anyFreeBoost |= !linked[i] && isRaised(rows[i]);
 		}
 
-		for (ActiveEffect row : rows)
+		final List<ActiveEffect> lines = new ArrayList<>(Arrays.asList(rows));
+		if (!gone.isEmpty())
+		{
+			lines.addAll(gone.values());
+			lines.sort(Comparator.comparingInt(line -> BOOST_ORDER.getOrDefault(line.getId(), Integer.MAX_VALUE)));
+		}
+		for (ActiveEffect row : lines)
 		{
 			if (anyLinked && !anyFreeBoost && BoostTracker.NEXT_DRAIN_ID.equals(row.getId()))
 			{
@@ -209,6 +271,35 @@ public class EffectFeed
 			out.add(row);
 		}
 		return out;
+	}
+
+	/** Shows a potion that is running out on a line it was on before, bringing the line back if its boost has gone. */
+	private static void keepOnLine(ActiveEffect timer, ActiveEffect line, ActiveEffect[] rows, boolean[] linked,
+		Map<String, ActiveEffect> gone)
+	{
+		for (int i = 0; i < rows.length; i++)
+		{
+			if (rows[i].getId().equals(line.getId()))
+			{
+				// Another potion that is still holding the stat up matters more than one that has run out
+				if (!linked[i] && timer.getEndMillis() > rows[i].getEndMillis())
+				{
+					rows[i] = withTime(rows[i], timer, rows[i].getText());
+				}
+				return;
+			}
+		}
+		final ActiveEffect other = gone.get(line.getId());
+		if (other == null || timer.getEndMillis() > other.getEndMillis())
+		{
+			gone.put(line.getId(), withTime(line, timer, null));
+		}
+	}
+
+	private static ActiveEffect withTime(ActiveEffect row, ActiveEffect timer, String text)
+	{
+		return new ActiveEffect(row.getId(), row.getName(), row.getCategory(), row.getIcon(),
+			timer.getEndMillis(), timer.getTotalMillis(), text, text != null ? row.getTextColor() : null);
 	}
 
 	private static boolean isRaised(ActiveEffect boostRow)
