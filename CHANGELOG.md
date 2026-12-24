@@ -5,6 +5,7 @@ Each version of Improved Buffs & Timers and what changed in it. The version numb
 ## 1.1.1 (not released yet)
 
 - A potion shown on a stat boost now says Expired on that boost when it runs out. Before, it jumped to the potion's own group, such as Buffs.
+- Next drain and Next restore show the stats icon with a minus or a plus, instead of a clock.
 
 ## 1.1.0
 
