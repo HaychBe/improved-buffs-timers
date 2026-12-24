@@ -38,7 +38,7 @@ public class EffectTracker
 	 * by the game are removed when the game says so, which can be a tick or two before the
 	 * countdown shown reaches zero.
 	 */
-	private static final long RAN_OUT_MILLIS = 3 * TICK_MILLIS;
+	static final long RAN_OUT_MILLIS = 3 * TICK_MILLIS;
 
 	private final LongSupplier clock;
 	private final Map<EffectType, Entry> entries = new EnumMap<>(EffectType.class);
